@@ -117,6 +117,13 @@ The channel list is [TECH-api.md](TECH-api.md). Every sign-in, failure, lockout 
 - The status line shows the address (Open / Copy address) or the reason it could not start (for example "Port 8730 is already in use").
 - Turn on **Start NodeGSM on Windows login** and the app starts hidden in the tray when Web access is on, so after a reboot and a Windows sign-in the web page is back and Auto Start servers launch. A Windows service that runs before anyone signs in is not built; for a dedicated always-on machine use the headless mode (`npm run serve`) as a service.
 
+### Two-factor: authenticator app and passkeys
+An account can use **either or both** second steps; they coexist. After the password the login page shows **Use a passkey** (if the account has one) and the field for the authenticator code (if it has the app) or a recovery code. Recovery codes work for both and are created with the first factor you add (shown once).
+- **Authenticator app:** account page > Two-factor authentication > Set up, or an owner can set it up from the desktop app (Set up 2FA).
+- **Passkey:** account page > Passkeys > **Add a passkey**, then confirm with Windows Hello / Touch ID / your phone / a security key. Passkeys are tied to the **host name** you use: open NodeGSM at `localhost` or at a domain name over **HTTPS**; browsers refuse passkeys on plain HTTP and on IP addresses (the page then says so). A passkey made for one address does not work on another.
+- **Require two-factor** (Settings > Web access) is satisfied by either; an account without any is limited to its account page until it adds one.
+- Remove a passkey on the account page (password needed). If a device is lost, an owner can remove all passkeys of the account in the desktop app (Remove passkeys).
+
 ### Background start (Windows, no desktop window)
 Settings > Web access > **Run without the app** creates a Windows Task Scheduler task named `NodeGSM Web` that starts the web server hidden: **At sign-in** (no administrator needed) or **At Windows start** (runs as SYSTEM before anyone signs in; needs NodeGSM started as administrator once). It uses the host / port / HTTPS / 2FA settings above and this data folder, restarts the server 30 seconds after a crash and writes `logs/service.log` in the data folder. **Close the desktop app first**: the desktop app and the background server must not manage the same data folder at the same time. Remove the task from the same place. The first time, open the page and create the owner account (token in `web-token`).
 

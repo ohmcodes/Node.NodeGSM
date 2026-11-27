@@ -44,6 +44,7 @@ function passwordProblem(pw, username) {
   return '';
 }
 
+const webauthn = require('./webauthn');
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const newRecoveryCodes = () => Array.from({ length: 8 }, () => { const b = crypto.randomBytes(5).toString('hex'); return `${b.slice(0, 5)}-${b.slice(5)}`; });
 
@@ -65,7 +66,7 @@ class UserStore {
   }
   has() { return this.users.length > 0; }
   find(username) { const k = String(username || '').toLowerCase(); return this.users.find((u) => u.username.toLowerCase() === k) || null; }
-  pub(u) { return { username: u.username, role: u.role, totp: !!(u.totp && u.totp.enabled), recoveryLeft: u.totp && u.totp.enabled ? (u.totp.recovery || []).length : 0, createdAt: u.createdAt, lastLogin: u.lastLogin || 0, servers: Array.isArray(u.servers) && SCOPED.includes(u.role) ? u.servers : null }; }
+  pub(u) { return { username: u.username, role: u.role, totp: !!(u.totp && u.totp.enabled), recoveryLeft: u.totp && u.totp.enabled ? (u.totp.recovery || []).length : 0, createdAt: u.createdAt, lastLogin: u.lastLogin || 0, passkeys: (u.passkeys || []).map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt, lastUsed: p.lastUsed || 0 })), servers: Array.isArray(u.servers) && SCOPED.includes(u.role) ? u.servers : null }; }
   list() { return this.users.map((u) => this.pub(u)); }
   owners() { return this.users.filter((u) => u.role === 'owner'); }
 
@@ -76,7 +77,7 @@ class UserStore {
     const bad = passwordProblem(password, username); if (bad) throw new Error(bad);
     if (this.find(username)) throw new Error('That username already exists.');
     const scope = cleanServers(role, servers);
-    this.users.push({ username, role, servers: scope, pw: await hashPassword(password), totp: { enabled: false, secret: '', lastStep: 0, recovery: [] }, createdAt: this.now(), lastLogin: 0 });
+    this.users.push({ username, role, servers: scope, pw: await hashPassword(password), totp: { enabled: false, secret: '', lastStep: 0, recovery: [] }, passkeys: [], createdAt: this.now(), lastLogin: 0 });
     this.save(); return this.pub(this.find(username));
   }
   async setPassword(username, password) {
@@ -127,18 +128,57 @@ class UserStore {
   success(username) { this.fails.delete(String(username || '').toLowerCase()); const u = this.find(username); if (u) { u.lastLogin = this.now(); this.save(); } }
 
   // ---- second factor ----
-  needsSecondFactor(u) { return !!(u.totp && u.totp.enabled); }
+  // The authenticator app (TOTP) and passkeys (WebAuthn) coexist: an account may have either or both; recovery codes work for both.
+  hasTotp(u) { return !!(u.totp && u.totp.enabled); }
+  hasPasskey(u) { return !!(u.passkeys && u.passkeys.length); }
+  needsSecondFactor(u) { return this.hasTotp(u) || this.hasPasskey(u); }
+  /** Which second steps an account can use at sign-in. */
+  methodsOf(u) { return { totp: this.hasTotp(u), passkey: this.hasPasskey(u), recovery: !!(u.totp && (u.totp.recovery || []).length) }; }
   /** TOTP code or a one-time recovery code. */
   checkSecondFactor(u, input) {
     const s = String(input || '').trim();
     if (u.totp && u.totp.enabled) {
       const step = totp.verify(u.totp.secret, s, { now: this.now(), lastStep: u.totp.lastStep || 0 });
       if (step) { u.totp.lastStep = step; this.save(); return true; }
+    }
+    // recovery codes also work for accounts that only have a passkey
+    if (u.totp && (u.totp.recovery || []).length) {
       const h = sha(s.toLowerCase().replace(/\s/g, ''));
-      const i = (u.totp.recovery || []).indexOf(h);
+      const i = u.totp.recovery.indexOf(h);
       if (i >= 0) { u.totp.recovery.splice(i, 1); this.save(); return true; }
     }
     return false;
+  }
+
+  // ---- passkeys (WebAuthn credentials) ----
+  /** A stable random user handle for WebAuthn (not the username). */
+  passkeyUserId(u) { if (!u.handle) { u.handle = webauthn.b64u(crypto.randomBytes(16)); this.save(); } return u.handle; }
+  passkeyIds(u) { return (u.passkeys || []).map((p) => p.id); }
+  /** Stores a verified credential. Returns recovery codes (shown once) when the account had none yet, else []. */
+  addPasskey(username, cred, name) {
+    const u = this.find(username); if (!u) throw new Error('No such user.');
+    if ((u.passkeys || []).length >= 10) throw new Error('At most 10 passkeys per account.');
+    if (this.users.some((x) => (x.passkeys || []).some((p) => p.id === cred.id))) throw new Error('This passkey is already registered.');
+    const label = String(name || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 40) || 'Passkey ' + ((u.passkeys || []).length + 1);
+    (u.passkeys = u.passkeys || []).push({ id: cred.id, publicKey: cred.publicKey, alg: cred.alg, signCount: cred.signCount, name: label, createdAt: this.now(), lastUsed: 0 });
+    let codes = [];
+    if (!u.totp) u.totp = { enabled: false, secret: '', lastStep: 0, recovery: [] };
+    if (!(u.totp.recovery || []).length) { codes = newRecoveryCodes(); u.totp.recovery = codes.map((c) => sha(c)); }
+    this.save(); return codes;
+  }
+  removePasskey(username, id) {
+    const u = this.find(username); if (!u) throw new Error('No such user.');
+    const n = (u.passkeys || []).length; u.passkeys = (u.passkeys || []).filter((p) => p.id !== id);
+    if (u.passkeys.length === n) throw new Error('No such passkey.');
+    if (!u.passkeys.length && !this.hasTotp(u) && u.totp) u.totp.recovery = [];   // no second factor left: the recovery codes go too
+    this.save();
+  }
+  removeAllPasskeys(username) { const u = this.find(username); if (!u) throw new Error('No such user.'); u.passkeys = []; if (!this.hasTotp(u) && u.totp) u.totp.recovery = []; this.save(); }
+  /** Checks a sign-in answer against the account's passkeys and updates the counter. Throws a readable error. */
+  checkPasskey(u, answer, expect) {
+    const cred = (u.passkeys || []).find((p) => p.id === String(answer && answer.id)); if (!cred) throw new Error('This passkey is not registered for the account.');
+    const r = webauthn.verifyAssertion(answer, expect, cred);
+    cred.signCount = r.signCount; cred.lastUsed = this.now(); this.save(); return true;
   }
   beginTotp(username) {
     const u = this.find(username); if (!u) throw new Error('No such user.');
@@ -156,7 +196,7 @@ class UserStore {
     u.totp = { enabled: true, secret, lastStep: step, recovery: codes.map((c) => sha(c)) };
     this.pending.delete(u.username); this.save(); return codes;
   }
-  disableTotp(username) { const u = this.find(username); if (!u) throw new Error('No such user.'); u.totp = { enabled: false, secret: '', lastStep: 0, recovery: [] }; this.pending.delete(u.username); this.save(); }
+  disableTotp(username) { const u = this.find(username); if (!u) throw new Error('No such user.'); u.totp = { enabled: false, secret: '', lastStep: 0, recovery: this.hasPasskey(u) ? ((u.totp && u.totp.recovery) || []) : [] }; this.pending.delete(u.username); this.save(); }
 }
 
 module.exports = { UserStore, ROLES, SCOPED, cleanServers, USERNAME, MIN_PASSWORD, hashPassword, checkPassword, passwordProblem };

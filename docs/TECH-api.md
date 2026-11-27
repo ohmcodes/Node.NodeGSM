@@ -185,6 +185,11 @@ Served by `WebAccess.api(actor)` (`src/server/webAccess.js`), on `POST /api/<nam
 | `webUserTotpConfirm` | `username, code` | owner | `{ recoveryCodes }`: the first authenticator code turns 2FA on; the 8 recovery codes are shown once |
 | `webUserRole` | `username, role` | owner | list; signs the user's sessions out; the last owner cannot be demoted |
 | `webUserPassword` | `username, password` | owner | `true`; signs the user's sessions out |
+| `webPasskeys` | - | - | (part of `webAccount`: `passkeys: [{ id, name, createdAt, lastUsed }]`, never the keys) |
+| `webPasskeyBegin` | - | web account | WebAuthn creation options (rp = the page host, random user handle, attestation none); the challenge is single use and expires in 5 minutes; refused on IP addresses |
+| `webPasskeyFinish` | `attestation, name?` | web account | verifies the credential; returns `{ recoveryCodes, passkeys }` (codes only when the account had none); lifts a limited session |
+| `webPasskeyRemove` | `id, password` | web account | the remaining passkeys; refused when required 2FA would be left without a factor |
+| `webUserPasskeysOff` | `username` | owner | list; removes all passkeys of an account (lost device) |
 | `webUserTotpOff` | `username` | owner | list; for a lost phone |
 | `webUserDelete` | `username` | owner | list; the last owner cannot be deleted |
 | `webSessions` | - | any | owner: all sessions, others: own. Entries have a hashed `handle`, `user`, `role`, `ip`, `ua`, `created`, `last`, `current` (never the cookie) |

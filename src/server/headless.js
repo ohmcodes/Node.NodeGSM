@@ -131,6 +131,13 @@ async function startServer(opts = {}) {
     if (!o) return false;
     try { return new URL(o).host === req.headers.host; } catch { return false; }
   };
+  /** Origin and RP id of the page the browser sees (WebAuthn is bound to them). rpId is '' for IP addresses, where browsers refuse passkeys. */
+  const originOf = (req) => {
+    const host = String(req.headers.host || ''); const secure = httpsMode || /^https$/i.test(String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim());
+    const name = host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0];
+    const ip = /^\d{1,3}(\.\d{1,3}){3}$/.test(name) || name.startsWith('[');
+    return { origin: (secure ? 'https://' : 'http://') + host, rpId: ip || !name ? '' : name.toLowerCase() };
+  };
   const cookieHeader = (req, value, maxAgeSec) => {
     const secure = httpsMode || /^https$/i.test(String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim());
     return `${auth.COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAgeSec}${secure ? '; Secure' : ''}`;
@@ -153,12 +160,13 @@ async function startServer(opts = {}) {
       if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return json(res, 415, { ok: false, error: 'Content-Type must be application/json' });
       let body; try { body = JSON.parse((await readBody(req, 4096)).toString('utf8')); } catch (e) { return json(res, e.status || 400, { ok: false, error: e.status === 413 ? e.message : 'Invalid JSON' }); }
       if (!body || typeof body !== 'object') return json(res, 400, { ok: false, error: 'Invalid JSON' });
-      const meta = { ip: ipOf(req), ua: req.headers['user-agent'] || '' };
+      const meta = { ip: ipOf(req), ua: req.headers['user-agent'] || '', ...originOf(req) };
       let r;
       if (pathname === '/setup') r = await wa.setup(body, meta);
       else if (typeof body.token === 'string' && body.username === undefined) r = wa.tokenLogin(body.token, meta);
       else r = await wa.login(body, meta);
-      if (r.need2fa) return json(res, 200, { ok: false, need2fa: true, challenge: r.challenge });
+      if (r.need2fa) return json(res, 200, { ok: false, need2fa: true, challenge: r.challenge, methods: r.methods });
+      if (r.ok && r.options) return json(res, 200, { ok: true, options: r.options });   // passkey options: no session yet
       if (!r.ok) return json(res, r.status || 401, { ok: false, error: r.error }, r.retryAfter ? { 'Retry-After': String(r.retryAfter) } : {});
       return json(res, 200, { ok: true, limited: !!r.limited }, { 'Set-Cookie': cookieHeader(req, r.cookie, Math.floor(sessions.ttlMs / 1000)) });
     }
@@ -181,6 +189,7 @@ async function startServer(opts = {}) {
       try { const raw = await readBody(req, maxBody); body = raw.length ? JSON.parse(raw.toString('utf8')) : {}; } catch (e) { return json(res, e.status || 400, { ok: false, error: e.status === 413 ? e.message : 'Invalid JSON' }); }
       let args = body && body.args !== undefined ? body.args : [];
       if (!Array.isArray(args)) return json(res, 400, { ok: false, error: '"args" must be an array' });
+      Object.assign(a.actor, originOf(req));   // passkey registration needs the page's origin
       try { wa.authorize(name, a.actor, args); } catch (e) { return json(res, e.status || 403, { ok: false, error: e.message }); }
       // the bind address / port / HTTPS of the web access itself can only be changed from the desktop window or the settings file
       if (name === 'saveSettings' && args[0] && typeof args[0] === 'object' && 'web' in args[0]) { const { web, ...rest } = args[0]; args = [rest, ...args.slice(1)]; }

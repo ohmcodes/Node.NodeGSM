@@ -1884,6 +1884,79 @@ const spawnKill = (pid) => require('child_process').spawnSync('taskkill', ['/PID
     if (process.platform !== 'win32') { assert.throws(() => SV.install({ dataDir: os.tmpdir() }), /Windows/); eq(SV.status().supported, false); }
   }
 
+  // ---- passkeys (WebAuthn) as a second factor next to TOTP ----
+  {
+    const cr = require('crypto'); const WN = require('../src/server/webauthn'); const { WebAccess: WA2 } = require('../src/server/webAccess'); const TOTP2 = require('../src/server/totp');
+    const sha = (b) => cr.createHash('sha256').update(b).digest(); const b64 = (b) => Buffer.from(b).toString('base64url');
+    // tiny CBOR encoder for the software authenticator
+    const hd = (major, n) => (n < 24 ? Buffer.from([(major << 5) | n]) : n < 256 ? Buffer.from([(major << 5) | 24, n]) : Buffer.from([(major << 5) | 25, n >> 8, n & 255]));
+    const enc = (v) => (Buffer.isBuffer(v) ? Buffer.concat([hd(2, v.length), v]) : typeof v === 'string' ? Buffer.concat([hd(3, Buffer.byteLength(v)), Buffer.from(v)]) : typeof v === 'number' ? (v >= 0 ? hd(0, v) : hd(1, -1 - v)) : v instanceof Map ? Buffer.concat([hd(5, v.size), ...[...v].flatMap(([k, x]) => [enc(k), enc(x)])]) : (() => { throw new Error('enc'); })());
+    const dm = WN.cborDecode(enc(new Map([[1, 2], [-1, 7], ['s', Buffer.from('abc')]]))); eq([dm.get(1), dm.get(-1), dm.get('s').toString()], [2, 7, 'abc'], 'cbor: ints, negative ints, text keys, bytes round trip');
+    assert.throws(() => WN.cborDecode(Buffer.from('ff', 'hex')), /Unsupported|Invalid/, 'cbor: garbage is refused'); assert.throws(() => WN.cborDecode(Buffer.from('5a000f4240', 'hex')), /Invalid|truncated/, 'cbor: a length beyond the data is refused');
+    const RP = 'nodegsm.example.com'; const ORIGIN = 'https://nodegsm.example.com';
+    // software authenticator
+    const kp = cr.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }); const jwk = kp.publicKey.export({ format: 'jwk' }); const credId = cr.randomBytes(16);
+    const cose = enc(new Map([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x, 'base64url')], [-3, Buffer.from(jwk.y, 'base64url')]]));
+    const counter = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
+    const makeReg = (opts, o = {}) => {
+      const cdj = Buffer.from(JSON.stringify({ type: 'webauthn.create', challenge: opts.challenge, origin: o.origin || ORIGIN }));
+      const idLen = Buffer.alloc(2); idLen.writeUInt16BE(credId.length);
+      const ad = Buffer.concat([sha(Buffer.from(o.rpId || RP)), Buffer.from([o.flags === undefined ? 0x41 : o.flags]), counter(0), Buffer.alloc(16), idLen, credId, cose]);
+      return { id: b64(credId), clientDataJSON: b64(cdj), attestationObject: b64(enc(new Map([['fmt', 'none'], ['attStmt', new Map()], ['authData', ad]]))) };
+    };
+    const makeAssert = (options, o = {}) => {
+      const cdj = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: options.challenge, origin: o.origin || ORIGIN }));
+      const ad = Buffer.concat([sha(Buffer.from(o.rpId || RP)), Buffer.from([o.flags === undefined ? 0x01 : o.flags]), counter(o.count === undefined ? 1 : o.count)]);
+      const key = o.key || kp.privateKey; const sig = cr.sign('sha256', Buffer.concat([ad, sha(cdj)]), key);
+      return { id: b64(credId), clientDataJSON: b64(cdj), authenticatorData: b64(ad), signature: b64(sig) };
+    };
+    const wd = fs.mkdtempSync(path.join(os.tmpdir(), 'nodegsm-pk-')); const wa = new WA2({ dataDir: wd, token: 'tok' }); const own = wa.api({ local: true });
+    await own.webUserCreate('pk1', 'pk password 12345', 'admin');
+    const actor = { user: 'pk1', role: 'admin', origin: ORIGIN, rpId: RP, cookie: null };
+    const meta = { ip: '9.9.9.9', ua: 'x', origin: ORIGIN, rpId: RP };
+    assert.throws(() => wa.api({ user: 'pk1', role: 'admin', origin: 'http://10.0.0.5:8730', rpId: '' }).webPasskeyBegin(), /host name/, 'registration: IP addresses are refused with an explanation');
+    // registration
+    let opts = wa.api(actor).webPasskeyBegin(); eq([opts.rp.id, opts.attestation, opts.pubKeyCredParams.map((p) => p.alg)], [RP, 'none', [-7, -257, -8]], 'registration options'); assert(opts.user.id && opts.user.id !== 'pk1', 'user handle is random, not the username');
+    assert.throws(() => wa.api(actor).webPasskeyFinish(makeReg(opts, { origin: 'https://evil.example' }), 'x'), /different address/, 'registration: wrong origin');
+    opts = wa.api(actor).webPasskeyBegin(); assert.throws(() => wa.api(actor).webPasskeyFinish(makeReg(opts, { rpId: 'evil.example' }), 'x'), /different site/, 'registration: wrong rpId');
+    opts = wa.api(actor).webPasskeyBegin(); assert.throws(() => wa.api(actor).webPasskeyFinish(makeReg(opts, { flags: 0x40 }), 'x'), /not confirmed/, 'registration: user presence is required');
+    opts = wa.api(actor).webPasskeyBegin(); const fin = wa.api(actor).webPasskeyFinish(makeReg(opts), 'My <b>laptop</b>'); eq(fin.recoveryCodes.length, 8, 'first passkey creates 8 recovery codes'); eq(fin.passkeys[0].name, 'My blaptop/b', 'name is cleaned');
+    assert.throws(() => wa.api(actor).webPasskeyFinish(makeReg(opts), 'again'), /again/, 'registration: a challenge is single use');
+    opts = wa.api(actor).webPasskeyBegin(); assert.throws(() => wa.api(actor).webPasskeyFinish(makeReg(opts), 'dup'), /already registered/, 'the same credential cannot be added twice'); eq(opts.excludeCredentials.length, 1, 'registered passkeys are excluded from a new registration');
+    assert(wa.users.find('pk1').passkeys[0].publicKey && !JSON.stringify(wa.users.list()).includes(wa.users.find('pk1').passkeys[0].publicKey), 'the public key is not in the account list');
+    // sign-in: password then passkey
+    let r = await wa.login({ username: 'pk1', password: 'pk password 12345' }, meta); eq([r.need2fa, r.methods], [true, { totp: false, passkey: true, recovery: true }], 'sign-in asks for the second step: passkey (and a recovery code)');
+    let o = await wa.login({ challenge: r.challenge, passkeyOptions: true }, meta); assert(o.ok && o.options.rpId === RP && o.options.allowCredentials.length === 1, 'passkey options for this sign-in');
+    const good = makeAssert(o.options); const ok1 = await wa.login({ challenge: r.challenge, passkey: good }, meta); assert(ok1.ok && ok1.cookie, 'passkey sign-in works');
+    r = await wa.login({ username: 'pk1', password: 'pk password 12345' }, meta); o = await wa.login({ challenge: r.challenge, passkeyOptions: true }, meta);
+    const replay = await wa.login({ challenge: r.challenge, passkey: makeAssert(o.options, { count: 1 }) }, meta); assert(!replay.ok && /counter/.test(replay.error), 'a counter that does not increase is refused (copied key)');
+    o = await wa.login({ challenge: r.challenge, passkeyOptions: true }, meta);
+    for (const [bad, why, re] of [[{ origin: 'https://evil.example', count: 5 }, 'wrong origin', /different address/], [{ rpId: 'evil.example', count: 5 }, 'wrong site', /different site/], [{ flags: 0, count: 5 }, 'no user presence', /not confirmed/], [{ key: cr.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey, count: 5 }, 'wrong key', /signature/]]) {
+      o = await wa.login({ challenge: r.challenge, passkeyOptions: true }, meta); const x = await wa.login({ challenge: r.challenge, passkey: makeAssert(o.options, bad) }, meta); assert(!x.ok && re.test(x.error), 'passkey refused: ' + why + ' (' + x.error + ')');
+    }
+    // an answer for another challenge / without asking for options is refused
+    r = await wa.login({ username: 'pk1', password: 'pk password 12345' }, meta); assert(!(await wa.login({ challenge: r.challenge, passkey: makeAssert({ challenge: 'AAAA' }, { count: 9 }) }, meta)).ok, 'an answer without a fresh challenge is refused');
+    wa.users.fails.clear(); meta.ip = '8.8.4.4';   // the failed attempts above locked the account / address on purpose (5 failures); start fresh
+    // recovery codes work for a passkey-only account (once)
+    const code0 = fin.recoveryCodes[0]; r = await wa.login({ username: 'pk1', password: 'pk password 12345' }, meta); assert((await wa.login({ challenge: r.challenge, code: code0 }, meta)).ok, 'recovery code works for a passkey-only account');
+    r = await wa.login({ username: 'pk1', password: 'pk password 12345' }, meta); assert(!(await wa.login({ challenge: r.challenge, code: code0 }, meta)).ok, 'a recovery code works only once');
+    // TOTP and passkey coexist
+    const tb = wa.api(actor).webTotpBegin(); wa.api(actor).webTotpConfirm(TOTP2.code(tb.secret, TOTP2.stepOf(Date.now())));
+    r = await wa.login({ username: 'pk1', password: 'pk password 12345' }, meta); eq(r.methods, { totp: true, passkey: true, recovery: true }, 'both methods are offered');
+    const stp = TOTP2.stepOf(Date.now()) + 1; const okApp = await wa.login({ challenge: r.challenge, code: TOTP2.code(tb.secret, stp) }, meta); assert(okApp.ok, 'the authenticator code still works with a passkey registered');
+    r = await wa.login({ username: 'pk1', password: 'pk password 12345' }, meta); o = await wa.login({ challenge: r.challenge, passkeyOptions: true }, meta); assert((await wa.login({ challenge: r.challenge, passkey: makeAssert(o.options, { count: 7 }) }, meta)).ok, 'and the passkey too');
+    // removing
+    await assert.rejects(wa.api(actor).webPasskeyRemove(b64(credId), 'wrong password'), /password is wrong/, 'removing needs the password');
+    eq((await wa.api(actor).webPasskeyRemove(b64(credId), 'pk password 12345')).length, 0, 'passkey removed'); assert(wa.users.hasTotp(wa.users.find('pk1')) && !wa.users.hasPasskey(wa.users.find('pk1')), 'the authenticator app stays');
+    opts = wa.api(actor).webPasskeyBegin(); wa.api(actor).webPasskeyFinish(makeReg(opts), 'again'); eq(own.webUserPasskeysOff('pk1').find((u) => u.username === 'pk1').passkeys, [], 'the owner can remove all passkeys of an account');
+    // required 2FA: a limited session may register a passkey, which lifts the limit
+    wa.setRequire2fa(true); await own.webUserCreate('lim1', 'lim password 12345', 'viewer'); const lr = await wa.login({ username: 'lim1', password: 'lim password 12345' }, meta); assert(lr.ok && lr.limited, 'with 2FA required a new account starts limited');
+    const sess = wa.sessions.get(lr.cookie); const lact = { user: 'lim1', role: 'viewer', cookie: lr.cookie, limited: true, origin: ORIGIN, rpId: RP };
+    assert.doesNotThrow(() => wa.authorize('webPasskeyBegin', lact) || wa.authorize('webPasskeyFinish', lact), 'a limited session may register a passkey');
+    const ob = wa.api(lact).webPasskeyBegin(); wa.api(lact).webPasskeyFinish(makeReg(ob), 'lim'); assert(!wa.sessions.get(lr.cookie).limited && sess, 'registering a passkey lifts the limit');
+    fs.rmSync(wd, { recursive: true, force: true });
+  }
+
   // ---- plugin logging.logFiles scanning ----
   {
     const { EventLog: EL } = require('../src/main/services/eventLog'); const { EventEmitter: EE } = require('events');

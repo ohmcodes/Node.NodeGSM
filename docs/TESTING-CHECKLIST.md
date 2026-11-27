@@ -18,6 +18,7 @@ Tick these last, in this order. Everything here passes the automated tests (`npm
 
 **B. Web accounts**
 - [ ] Add an account with *set up 2FA now* ticked (or **Set up 2FA** on an existing one). Add the key to an authenticator app, enter the code, **Confirm**. *Eight recovery codes are shown once.* Sign in on the web page with that account. *Password, then the code; a recovery code also works once.*
+- [ ] **Passkey** (open the page at `http://localhost:8730` or over HTTPS with a domain name, not an IP address): account page > Passkeys > Add a passkey (Windows Hello / phone / security key), save the recovery codes. Sign out and in. *After the password the page shows "Use a passkey"; confirming signs in. A wrong / cancelled prompt shows a message.* Also add the authenticator app to the same account. *Both are offered at sign-in and either works; a recovery code works once.* Remove the passkey (password needed). *The app still works.* Try the passkey on an IP address. *The page explains that passkeys need localhost or a domain name.*
 - [ ] Create an **operator** limited to ONE of two servers (Servers button). Sign in as it in the browser. *Only that server is listed; Start / Stop / Restart / console / backup work; Settings, Files, Config and the other server are not available (403); no events of the other server arrive.* Change its server list in the desktop app. *It is signed out and sees the new list after signing in.*
 - [ ] Same with a **viewer** limited to one server. *Read-only, no console input, no backup download.*
 

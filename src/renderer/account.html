@@ -41,6 +41,14 @@
     </div>
     <div id="tfCodes" hidden style="margin-top:12px"><p class="small err"><b>Recovery codes</b>: each works once if you lose your phone. Save them now; they are not shown again.</p><pre id="tfList" style="user-select:all"></pre></div>
   </section>
+  <section style="padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-top:14px">
+    <h4 style="margin-top:0">Passkeys (Windows Hello, Touch ID, phone, security key)</h4>
+    <p class="small muted">A passkey replaces typing the authenticator code: after your password you just confirm on your device. It works <b>together with</b> the authenticator app: you can have either or both, and pick one at every sign-in. Needs this page at <b>localhost</b> or over <b>HTTPS</b> with a domain name.</p>
+    <div id="pkList"></div>
+    <div class="row" style="margin-top:8px"><input id="pkName" placeholder="name, e.g. Laptop" maxlength="40" style="width:200px"> <button type="button" id="pkAdd" class="primary">Add a passkey</button></div>
+    <p id="pkNote" class="small muted" style="margin:6px 0 0"></p>
+    <div id="pkCodes" hidden style="margin-top:12px"><p class="small err"><b>Recovery codes</b>: each works once if you lose your passkey device. Save them now; they are not shown again.</p><pre id="pkCodeList" style="user-select:all"></pre></div>
+  </section>
   <p id="acMsg" role="alert" class="small" style="min-height:1.2em;margin-top:12px"></p>
 </div>
 <script src="account.js"></script>

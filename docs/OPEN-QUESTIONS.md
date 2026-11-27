@@ -112,7 +112,7 @@ The manual steps for all of this are in [TESTING-CHECKLIST.md](TESTING-CHECKLIST
 - The in-app header mark is inline SVG coloured by the accent; the website logo is a fixed-blue PNG (mark only, transparent) and the favicon is the dark tile.
 
 ## Phase 9 - docs, tests and release
-- Features not done and listed as ⏳ in FEATURES.md: mod manager, passkeys (WebAuthn), online plugin repository, release downloads, web / Linux version (planned last, starts only after you confirm the plan and the docs).
+- Features not done and listed as ⏳ in FEATURES.md: mod manager, online plugin repository, release downloads, web / Linux version (planned last, starts only after you confirm the plan and the docs).
 - Which of the unverified (🧪) features do you want promoted to ✅ after the manual run in [TESTING-CHECKLIST.md](TESTING-CHECKLIST.md)?
 - *(Resolved: `GUIDE-web-linux.md` exists.)*
 
