@@ -57,7 +57,9 @@ src/renderer/          UI (plain JS / CSS, no framework, no inline scripts):
 scripts/               build-icons.js (logo -> PNG / ICO), seed-demo.js + screenshots.js (demo data and the README / website screenshots, see docs/SCREENSHOTS.md)
 (website)              lives in its own repository: https://github.com/ohmcodes/Node.NodeGSM.Website
 docs/                  user guides (GUIDE-*), technical docs (TECH-*), OPEN-QUESTIONS.md, TESTING-CHECKLIST.md - index in docs/README.md
-Dockerfile, docker-compose.example.yml, deploy/   Docker image, compose example, systemd unit, nginx config
+src/relay/            the relay server (tunnel protocol in protocol.js); the app side is src/main/relayAgent.js
+mobile/                Android shell (Capacitor): connection list, opens NodeGSM directly or through a relay
+Dockerfile, docker-compose.yaml, .env.example, deploy/   Docker image, compose file, sample environment, systemd unit, nginx config, deploy/relay (relay image + compose)
 test/smoke.js          npm test (plugins are read from the Catalogue: NODEGSM_BUNDLED_PLUGINS or a sibling checkout)
 ```
 **Optional plugin info.** Besides the required fields a plugin can declare (all optional, all validated, details and a complete example in [PLUGINS.md](PLUGINS.md)):

@@ -319,3 +319,19 @@ body:not([data-view=configs]) #vConfigs{display:none}
 .bt-ex{margin:0 0 8px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;font-size:12px;overflow:auto}
 .bt-perm{display:flex;flex-direction:column;gap:4px}.bt-errs{margin:4px 0;padding-left:18px;font-size:12px}.bt-errs .w{color:var(--warn)}.bt-errs .e{color:var(--bad)}
 .bt-ptab{font-size:13px;margin-top:6px}.bt-ptab[hidden]{display:none}.bt-ptab td:first-child{font-family:var(--mono,Consolas,monospace)}
+
+/* ---- phones (web / PWA / APK): compact navigation, stacked panels, bigger touch targets ---- */
+@media (max-width:720px){
+  #nav{width:48px}
+  #nav .lbl,#nav .chev{display:none}
+  .nav-item,.nav-item.sub{padding:10px 0;justify-content:center}
+  .nav-sub{padding-left:0}
+  header{flex-wrap:wrap;gap:6px}
+  header .stats,header .brand span{display:none}
+  #mainrow{flex-direction:column;overflow:auto}
+  #center{flex:none;overflow:visible}
+  #leftPanel,#rightPanel,#bottomPanel{width:auto!important;max-height:45vh;flex:none}
+  .files,.split,.gb{grid-template-columns:1fr;height:auto}
+  table{display:block;overflow-x:auto}
+  input,select,textarea,button{font-size:16px;min-height:38px}
+}

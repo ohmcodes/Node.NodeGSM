@@ -16,6 +16,9 @@ Start with the project [README](../README.md). This folder holds the user guides
 | [GUIDE-logging.md](GUIDE-logging.md) | The NGSM event log: location, format, retention, plugin patterns, the Logs screen |
 | [GUIDE-discord.md](GUIDE-discord.md) | Webhook alerts, the embed editor, per-server overrides, the slash-command bot |
 | [GUIDE-web-linux.md](GUIDE-web-linux.md) | Web mode (headless server) and Linux: install, systemd, Docker, nginx + TLS, first login, hardening checklist, limits of web mode, per-game Linux caveats |
+| [GUIDE-relay.md](GUIDE-relay.md) | Relay: reach NodeGSM from anywhere without an open port; run your own or offer one to others; phone app |
+| [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | How the app, web server, relay, hosted web build and phone app fit together, with a step-by-step run guide |
+| [GUIDELINES.md](GUIDELINES.md) | Why the code is the way it is (relay, web UI, line endings); read before changing those parts |
 
 ## Technical documentation
 | Document | What it covers |
@@ -30,5 +33,6 @@ Start with the project [README](../README.md). This folder holds the user guides
 ## For the project owner
 | Document | What it is |
 |---|---|
+| [TECH-DEBT.md](TECH-DEBT.md) | Technical debt and unverified items, numbered, with how to close each |
 | [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) | Decisions deferred while building, grouped by topic, with a short "needs your input first" list |
 | [TESTING-CHECKLIST.md](TESTING-CHECKLIST.md) | Manual checks to run in the real app (things the automated tests cannot cover) |

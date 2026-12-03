@@ -14,7 +14,7 @@ const VIEWER_OK = new Set(['games', 'list', 'get', 'console', 'backups', 'backup
 const OPERATOR_EXTRA = new Set(['start', 'stop', 'restart', 'kill', 'command', 'consoleCommand', 'consoleStart', 'consoleStop', 'logStart', 'logStop', 'backup', 'checkUpdate', 'bulk']);
 const OPERATOR_BULK = new Set(['start', 'stop', 'restart', 'kill', 'backup']);   // bulk actions an operator may use
 /** Channels only an owner may call over the web (besides every web* management call). */
-const OWNER_ONLY = new Set(['steamLogin', 'steamLogout', 'relaunch', 'eventLogClear', 'discordBotTest', 'discordTest', 'discordBotRestart', 'pluginsInstallZip', 'pluginsInstallFolder', 'pluginsReload', 'catalogueInstall', 'catalogueRefresh', 'dataLocation', 'dataLocationPlan', 'dataLocationMove', 'dataLocationOpenOld']);
+const OWNER_ONLY = new Set(['steamLogin', 'steamLogout', 'relaunch', 'eventLogClear', 'discordBotTest', 'discordTest', 'discordBotRestart', 'discordStatusRefresh', 'pluginsInstallZip', 'pluginsInstallFolder', 'pluginsReload', 'catalogueInstall', 'catalogueRefresh', 'dataLocation', 'dataLocationPlan', 'dataLocationMove', 'dataLocationOpenOld']);
 /** What a session that still has to set up two-factor authentication may call. */
 const LIMITED_OK = new Set(['webAccount', 'webPasswordChange', 'webTotpBegin', 'webTotpConfirm', 'webPasskeyBegin', 'webPasskeyFinish', 'platformInfo']);
 

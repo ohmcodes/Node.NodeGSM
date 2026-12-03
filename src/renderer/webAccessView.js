@@ -26,6 +26,8 @@ async function waPaint(settings) {
       <label class="small">Port <input id="waPort" type="number" min="1" max="65535" value="${esc(w.port || 8730)}" style="width:90px"></label></div>
       <label class="check"><input type="checkbox" id="waHttps" ${w.https ? 'checked' : ''}> A reverse proxy in front provides HTTPS (cookies become Secure)</label>
       <label class="check"><input type="checkbox" id="waProxy" ${w.trustProxy ? 'checked' : ''}> Trust X-Forwarded-For from that proxy (only behind your own proxy)</label>
+      <label class="small" for="waOrigins" title="Pages hosted on another site (the hosted web build, npm run build:web) may only control this NodeGSM when listed here">Allowed web pages (the hosted web build's address, one per line, https only)</label>
+      <textarea id="waOrigins" rows="2" spellcheck="false" placeholder="https://nodegsm.example.com" style="width:100%;margin:4px 0 8px">${esc((w.allowedOrigins || []).join('\n'))}</textarea>
       <label class="check"><input type="checkbox" id="w2fa" ${w.require2fa ? 'checked' : ''}> Require two-factor authentication for every account</label>
       <div class="row"><button type="button" id="waSave" class="primary">Save</button></div></div>`;
     const sv = wa.server || {};
@@ -33,6 +35,19 @@ async function waPaint(settings) {
     if (net && !w.https) html += '<div class="small err" style="margin-top:6px">Warning: other devices can reach this over plain HTTP, so passwords can be read on the network. For the internet, put an HTTPS reverse proxy in front (see docs/GUIDE-web-linux.md), tick the HTTPS box and require two-factor.</div>';
     if (net && !w.require2fa) html += '<div class="small err">Two-factor authentication is strongly recommended when the page is reachable from other networks.</div>';
     if (state.platform === 'windows') html += '<div class="srow col" id="waSvc" style="margin-top:10px"><span class="muted small">Background start (Windows) ...</span></div>';
+
+    // Relay: an outbound connection to a NodeGSM relay you (or someone you trust) host, so the browser / phone app can reach this PC without an open port
+    const rl = (settings && settings.relay) || {};
+    html += '<h4 style="margin-top:14px">Relay</h4>';
+    html += `<div class="srow"><span>Connect to a relay<small>NodeGSM dials out to your relay, so nothing has to be opened on your router. Browsers and the phone app then use the relay address. Works with or without the browser access above.</small></span><input type="checkbox" class="switch" id="rlOn" ${rl.enabled ? 'checked' : ''}></div>
+      <div class="srow col" id="rlCfg"><div class="row">
+        <label class="small">Relay address <input id="rlUrl" placeholder="https://relay.example.com" value="${esc(rl.url || '')}" style="width:260px"></label>
+        <label class="small">Id <input id="rlId" value="${esc(rl.id || '')}" autocomplete="off" style="width:230px"></label>
+        <label class="small">Secret <input id="rlSecret" type="password" autocomplete="new-password" placeholder="${rl.secretSet ? 'saved (leave blank to keep)' : 'secret'}" style="width:180px"></label></div>
+        <div class="row"><label class="small">or an invite code <input id="rlCode" placeholder="from the relay owner" autocomplete="off" style="width:190px"></label><button type="button" id="rlEnroll" title="Exchanges the invite code for an id and secret at the relay">Get id and secret</button><button type="button" id="rlSave" class="primary">Save</button></div></div>`;
+    const rs = (wa.server && wa.server.relay) || { state: 'off' };
+    html += `<div class="small ${rs.state === 'error' ? 'err' : 'muted'}" id="rlState">${esc(rlStateText(rs, rl))}</div>`;
+    html += '<div class="small muted" style="margin-top:4px">Privacy: the relay passes your traffic through. Whoever runs it terminates the HTTPS connection, so only use a relay you trust. Your accounts, two-factor and per-server permissions are still enforced by this app, not by the relay.</div>';
   }
 
   if (owner) {
@@ -50,14 +65,38 @@ async function waPaint(settings) {
   if (owner) html += '<div id="waEditor"></div>';
   html += '<h4 style="margin-top:14px">Signed-in sessions</h4>';
   html += wa.sessions.length ? `<table><tr><th>User</th><th>From</th><th>Signed in</th><th>Last used</th><th></th></tr>${wa.sessions.map((s) => `<tr data-h="${esc(s.handle)}"><td>${esc(s.user || 'access token')}${s.current ? ' <span class="badge">this browser</span>' : ''}</td><td class="nw">${esc(s.ip)}</td><td class="nw">${esc(waWhen(s.created))}</td><td class="nw">${esc(waWhen(s.last))}</td><td><button class="wa-kill">Sign out</button></td></tr>`).join('')}</table>` : '<p class="small muted">Nobody is signed in on the web page.</p>';
-  if (!wa.me.local) html += '<div class="row" style="margin-top:8px"><a href="/account.html"><button type="button">My account: password and two-factor...</button></a></div>';
+  if (!wa.me.local) html += '<div class="row" style="margin-top:8px"><a href="account.html"><button type="button">My account: password and two-factor...</button></a></div>';
   box.innerHTML = html;
   waWire(box);
   if ($('#waSvc')) waService();
 }
 
+function rlStateText(rs, rl) {
+  if (rs.state === 'online') return 'Connected. Open this address from anywhere: ' + (rs.url || '');
+  if (rs.state === 'connecting') return 'Connecting to the relay' + (rs.error ? ' (' + rs.error + ')' : '') + ' ...';
+  if (rs.state === 'error') return rs.error || 'The relay connection failed.';
+  return rl && rl.enabled ? 'Saving ...' : 'Not connected.';
+}
+let rlTimer = null;
+
 function waWire(box) {
-  const settingsPatch = () => ({ web: { enabled: $('#waOn').checked, host: $('#waHost').value, port: Number($('#waPort').value), https: $('#waHttps').checked, trustProxy: $('#waProxy').checked, require2fa: $('#w2fa').checked, sessionHours: 12 } });
+  // relay: save / enrol, and keep the status line fresh while this page is open
+  const rlPatch = () => { const p = { enabled: $('#rlOn').checked, url: $('#rlUrl').value.trim(), id: $('#rlId').value.trim() }; if ($('#rlSecret').value.trim()) p.secret = $('#rlSecret').value.trim(); return { relay: p }; };
+  const rlSave = async () => { const r = await run('saveSettings', rlPatch()); if (r) { toast('Relay settings saved'); waPaint(r); } };
+  if ($('#rlOn')) {
+    $('#rlOn').onchange = rlSave; $('#rlSave').onclick = rlSave;
+    $('#rlEnroll').onclick = async () => {
+      const got = await run('relayEnroll', $('#rlUrl').value.trim(), $('#rlCode').value.trim()); if (!got) return;
+      $('#rlId').value = got.id; $('#rlSecret').value = got.secret; $('#rlCode').value = ''; toast('Id and secret received');
+      await rlSave();
+    };
+  }
+  clearInterval(rlTimer);
+  if ($('#rlState')) rlTimer = setInterval(async () => {
+    if (!$('#rlState')) return clearInterval(rlTimer);
+    try { const s = await window.wgsm.call('webServerStatus'); const el = $('#rlState'); if (el && s && s.relay) { el.className = 'small ' + (s.relay.state === 'error' ? 'err' : 'muted'); el.textContent = rlStateText(s.relay, { enabled: $('#rlOn') && $('#rlOn').checked }); } } catch { /* ignore */ }
+  }, 3000);
+  const settingsPatch = () => ({ web: { enabled: $('#waOn').checked, host: $('#waHost').value, port: Number($('#waPort').value), https: $('#waHttps').checked, trustProxy: $('#waProxy').checked, require2fa: $('#w2fa').checked, sessionHours: 12, allowedOrigins: $('#waOrigins').value } });
   const save = async () => { const r = await run('saveSettings', settingsPatch()); if (r) waPaint(r); };
   if ($('#waOn')) { $('#waOn').onchange = save; $('#waSave').onclick = save; }
   if ($('#waOpen')) $('#waOpen').onclick = () => openLink(wa.server.url);

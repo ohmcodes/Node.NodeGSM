@@ -16,10 +16,10 @@ const { WebAccess } = require('./webAccess');
 
 const RENDERER = path.resolve(__dirname, '..', 'renderer');
 const ASSETS = path.resolve(__dirname, '..', '..', 'assets');
-const PUBLIC_FILES = new Set(['/login.html', '/login.js', '/styles.css', '/theme-boot.js', '/assets/logo.svg', '/assets/icon.png', '/assets/icon-32.png', '/assets/icon-16.png']);
+const PUBLIC_FILES = new Set(['/login.html', '/login.js', '/styles.css', '/theme-boot.js', '/assets/logo.svg', '/assets/icon.png', '/assets/icon-32.png', '/assets/icon-16.png', '/assets/icon.svg', '/manifest.webmanifest', '/sw.js', '/remote.js']);   // the manifest / service worker are fetched without the session cookie
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
 };
 const DEFAULT_PORT = 8730;
 const MAX_WS = 50;
@@ -99,13 +99,21 @@ async function startServer(opts = {}) {
   const maxBody = Number(opts.maxBody) > 0 ? Number(opts.maxBody) : 4 * 1024 * 1024;
   const httpsMode = !!opts.https;
   const trustProxy = !!opts.trustProxy;
+  // web origins that may use this server from another site (a separately hosted web build): CORS + a header session token instead of the cookie
+  const allowedOrigins = new Set((opts.allowedOrigins || []).map(String));
+  const corsOrigin = (req) => { const o = req.headers.origin; return o && allowedOrigins.has(o) ? o : ''; };
+  const crossOrigin = (req) => { const o = corsOrigin(req); if (!o) return false; try { return new URL(o).host !== req.headers.host; } catch { return false; } };
+  const relayOpts = opts.relay && opts.relay.url && opts.relay.id && opts.relay.secret ? opts.relay : null;   // { url, id, secret } -> outbound relay agent
+  const relayOn = !!relayOpts;
 
   const api = core.buildApi(headlessHost());
   const webNames = new Set(wa.webChannels);
   const has = (name) => Object.prototype.hasOwnProperty.call(api, name) || webNames.has(name);
 
   const ipOf = (req) => {
-    if (trustProxy) { const x = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim(); if (x) return x; }
+    // behind a reverse proxy (trustProxy), or - with the relay agent on - only for connections that come from this computer itself,
+    // so nobody on the network can fake X-Forwarded-For but every relay client still gets its own rate-limit bucket
+    if (trustProxy || (relayOn && auth.isLoopback(String(req.socket.remoteAddress || '').replace(/^::ffff:/, '')))) { const x = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim(); if (x) return x; }
     return req.socket.remoteAddress || '?';
   };
   /** The shared token as a Bearer header: only while no account exists, or for a direct loopback client (no proxy headers) = local automation. */
@@ -115,6 +123,8 @@ async function startServer(opts = {}) {
     if (!authOn) return { ok: true, via: 'none', actor: { local: false, user: '', role: 'owner' } };
     const ip = ipOf(req);
     const h = String(req.headers.authorization || '');
+    const sh = /^Session\s+(\S+)$/i.exec(h);   // session token for cross-site clients (the cookie cannot travel cross-site)
+    if (sh) { const sess = sessions.get(sh[1]); return sess ? { ok: true, via: 'session', cookie: sh[1], actor: { local: false, user: sess.user, role: sess.role, cookie: sh[1], limited: !!sess.limited } } : { ok: false }; }
     const bearer = /^Bearer\s+(.+)$/i.exec(h);
     if (bearer) {
       const wait = limiter.retryAfter(ip); if (wait) return { ok: false, locked: wait };
@@ -129,10 +139,12 @@ async function startServer(opts = {}) {
   const sameOrigin = (req) => {
     const o = req.headers.origin;
     if (!o) return false;
+    if (allowedOrigins.has(o)) return true;
     try { return new URL(o).host === req.headers.host; } catch { return false; }
   };
   /** Origin and RP id of the page the browser sees (WebAuthn is bound to them). rpId is '' for IP addresses, where browsers refuse passkeys. */
   const originOf = (req) => {
+    if (crossOrigin(req)) { const u = new URL(corsOrigin(req)); const ipHost = /^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname) || u.hostname.startsWith('['); return { origin: corsOrigin(req), rpId: ipHost ? '' : u.hostname.toLowerCase() }; }
     const host = String(req.headers.host || ''); const secure = httpsMode || /^https$/i.test(String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim());
     const name = host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0];
     const ip = /^\d{1,3}(\.\d{1,3}){3}$/.test(name) || name.startsWith('[');
@@ -149,6 +161,9 @@ async function startServer(opts = {}) {
   async function handle(req, res) {
     const url = new URL(req.url, 'http://x');
     const pathname = url.pathname;
+    const co = corsOrigin(req);
+    if (co) { res.setHeader('Access-Control-Allow-Origin', co); res.setHeader('Vary', 'Origin'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization'); res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS'); res.setHeader('Access-Control-Max-Age', '600'); }
+    if (req.method === 'OPTIONS') { if (!co) return json(res, 403, { ok: false, error: 'Origin not allowed' }); res.writeHead(204); return res.end(); }
 
     if (pathname === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) return json(res, 200, { ok: true });
 
@@ -168,11 +183,12 @@ async function startServer(opts = {}) {
       if (r.need2fa) return json(res, 200, { ok: false, need2fa: true, challenge: r.challenge, methods: r.methods });
       if (r.ok && r.options) return json(res, 200, { ok: true, options: r.options });   // passkey options: no session yet
       if (!r.ok) return json(res, r.status || 401, { ok: false, error: r.error }, r.retryAfter ? { 'Retry-After': String(r.retryAfter) } : {});
-      return json(res, 200, { ok: true, limited: !!r.limited }, { 'Set-Cookie': cookieHeader(req, r.cookie, Math.floor(sessions.ttlMs / 1000)) });
+      return json(res, 200, { ok: true, limited: !!r.limited, ...(crossOrigin(req) ? { token: r.cookie } : {}) }, { 'Set-Cookie': cookieHeader(req, r.cookie, Math.floor(sessions.ttlMs / 1000)) });
     }
     if (pathname === '/logout' && req.method === 'POST') {
       if (!sameOrigin(req)) return json(res, 403, { ok: false, error: 'Cross-origin request rejected' });
       const c = auth.parseCookies(req.headers.cookie)[auth.COOKIE]; if (c) wa.logout(c);
+      const lt = /^Session\s+(\S+)$/i.exec(String(req.headers.authorization || '')); if (lt) wa.logout(lt[1]);
       return json(res, 200, { ok: true }, { 'Set-Cookie': cookieHeader(req, '', 0) });
     }
 
@@ -181,7 +197,7 @@ async function startServer(opts = {}) {
       if (req.method !== 'POST') return json(res, 405, { ok: false, error: 'Use POST' }, { Allow: 'POST' });
       const a = authenticate(req);
       if (!a.ok) return denied(res, a);
-      if (a.via !== 'bearer' && !sameOrigin(req)) return json(res, 403, { ok: false, error: 'Cross-origin request rejected' });
+      if (a.via !== 'bearer' && a.via !== 'session' && !sameOrigin(req)) return json(res, 403, { ok: false, error: 'Cross-origin request rejected' });
       if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return json(res, 415, { ok: false, error: 'Content-Type must be application/json' });
       let name; try { name = decodeURIComponent(pathname.slice(5)); } catch { name = ''; }
       if (!/^[A-Za-z][A-Za-z0-9:]{0,63}$/.test(name) || !has(name)) return json(res, 404, { ok: false, error: 'Unknown channel' });
@@ -192,7 +208,7 @@ async function startServer(opts = {}) {
       Object.assign(a.actor, originOf(req));   // passkey registration needs the page's origin
       try { wa.authorize(name, a.actor, args); } catch (e) { return json(res, e.status || 403, { ok: false, error: e.message }); }
       // the bind address / port / HTTPS of the web access itself can only be changed from the desktop window or the settings file
-      if (name === 'saveSettings' && args[0] && typeof args[0] === 'object' && 'web' in args[0]) { const { web, ...rest } = args[0]; args = [rest, ...args.slice(1)]; }
+      if (name === 'saveSettings' && args[0] && typeof args[0] === 'object' && ('web' in args[0] || 'relay' in args[0])) { const { web, relay, ...rest } = args[0]; args = [rest, ...args.slice(1)]; }   // (the relay connection and its secret too)
       try { return json(res, 200, { ok: true, data: wa.scopeResult(name, await (webNames.has(name) ? wa.api(a.actor)[name](...args) : api[name](...args)), a.actor) }); } catch (e) { return json(res, e.status === 429 ? 429 : 200, { ok: false, error: e && e.message ? e.message : String(e) }); }
     }
 
@@ -216,11 +232,11 @@ async function startServer(opts = {}) {
     if (!PUBLIC_FILES.has(f.url)) {
       const a = authenticate(req);
       if (!a.ok) {
-        if (!a.locked && (f.url === '/index.html' || f.url === '/account.html')) { res.writeHead(302, { Location: '/login.html', 'Cache-Control': 'no-store' }); return res.end(); }
+        if (!a.locked && (f.url === '/index.html' || f.url === '/account.html')) { res.writeHead(302, { Location: 'login.html', 'Cache-Control': 'no-store' }); return res.end(); }
         return denied(res, a);
       }
       // an account that still has to set up two-factor authentication only gets the account page
-      if (a.actor.limited && f.url === '/index.html') { res.writeHead(302, { Location: '/account.html', 'Cache-Control': 'no-store' }); return res.end(); }
+      if (a.actor.limited && f.url === '/index.html') { res.writeHead(302, { Location: 'account.html', 'Cache-Control': 'no-store' }); return res.end(); }
     }
     const data = fs.readFileSync(f.file);
     res.writeHead(200, { ...baseHeaders(req.headers.host, httpsMode), 'Content-Type': MIME[path.extname(f.file).toLowerCase()], 'Content-Length': data.length, 'Cache-Control': 'no-cache' });
@@ -233,10 +249,13 @@ async function startServer(opts = {}) {
   server.requestTimeout = 120000; server.headersTimeout = 20000;
 
   // ---- WebSocket push channel ----
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  // a browser cannot set headers on a WebSocket: cross-site pages send the session token as the sub-protocol "nodegsm.s.<token>"
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, handleProtocols: (protocols) => [...protocols].find((p) => p.startsWith('nodegsm.s.')) || false });
   server.on('upgrade', (req, socket, head) => {
     const reject = (code, text) => { try { socket.write(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`); } catch { /* gone */ } socket.destroy(); };
     if (new URL(req.url, 'http://x').pathname !== '/ws') return reject(404, 'Not Found');
+    const sp = String(req.headers['sec-websocket-protocol'] || '').split(',').map((x) => x.trim()).find((x) => x.startsWith('nodegsm.s.'));
+    if (sp && !req.headers.authorization) req.headers.authorization = 'Session ' + sp.slice('nodegsm.s.'.length);
     const a = authenticate(req);
     if (!a.ok) return reject(a.locked ? 429 : 401, a.locked ? 'Too Many Requests' : 'Unauthorized');
     if (a.via !== 'bearer' && !sameOrigin(req)) return reject(403, 'Forbidden');
@@ -272,14 +291,21 @@ async function startServer(opts = {}) {
 
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(Number(opts.port) >= 0 ? Number(opts.port) : DEFAULT_PORT, host, resolve); });
   if (opts.startCore !== false && ownsCore) core.start();
+  let relayAgent = null;
+  if (relayOn) {
+    const { RelayAgent } = require('../main/relayAgent');
+    const bindHost = auth.isLoopback(host) || host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
+    relayAgent = new RelayAgent({ ...relayOpts, target: { host: bindHost, port: server.address().port }, hasOwner: () => wa.hasAccounts || !authOn });
+    relayAgent.start();
+  }
   let closing = null;
   const close = () => closing || (closing = (async () => {
-    clearInterval(beat); unsub();
+    clearInterval(beat); unsub(); if (relayAgent) relayAgent.stop();
     for (const ws of wss.clients) { try { ws.close(1001, 'Server shutting down'); } catch { /* ignore */ } }
     await new Promise((r) => { server.close(() => r()); if (server.closeAllConnections) server.closeAllConnections(); });
     if (ownsCore) await core.stop();
   })());
-  return { server, core, host, port: server.address().port, token: wa.token, tokenSource: wa.tokenSource, webAccess: wa, sessions, limiter, close };
+  return { server, core, host, port: server.address().port, token: wa.token, tokenSource: wa.tokenSource, webAccess: wa, sessions, limiter, relay: relayAgent, close };
 }
 
 // ---------- command line ----------
@@ -290,12 +316,14 @@ function parseArgs(argv, env = process.env) {
     https: yes(env.NODEGSM_HTTPS), auth: !yes(env.NODEGSM_NO_AUTH),
     sessionHours: env.NODEGSM_SESSION_HOURS ? Number(env.NODEGSM_SESSION_HOURS) : undefined, maxBody: env.NODEGSM_MAX_BODY ? Number(env.NODEGSM_MAX_BODY) : undefined,
     trustProxy: yes(env.NODEGSM_TRUST_PROXY), require2fa: yes(env.NODEGSM_REQUIRE_2FA), help: false,
+    allowedOrigins: String(env.NODEGSM_ALLOWED_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean),
+    relay: env.NODEGSM_RELAY_URL ? { url: env.NODEGSM_RELAY_URL, id: env.NODEGSM_RELAY_ID || '', secret: env.NODEGSM_RELAY_SECRET || '' } : null,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]; const next = () => { if (i + 1 >= argv.length) throw new Error(`${a} needs a value`); return argv[++i]; };
     if (a === '--host') o.host = next(); else if (a === '--port') o.port = Number(next()); else if (a === '--data') o.dataDir = next();
     else if (a === '--https') o.https = true; else if (a === '--no-auth') o.auth = false; else if (a === '--trust-proxy') o.trustProxy = true; else if (a === '--require-2fa') o.require2fa = true;
-    else if (a === '--session-hours') o.sessionHours = Number(next()); else if (a === '--max-body') o.maxBody = Number(next());
+    else if (a === '--allow-origin') o.allowedOrigins.push(next()); else if (a === '--session-hours') o.sessionHours = Number(next()); else if (a === '--max-body') o.maxBody = Number(next());
     else if (a === '-h' || a === '--help') o.help = true; else throw new Error(`Unknown option: ${a}`);
   }
   if (!Number.isInteger(o.port) || o.port < 0 || o.port > 65535) throw new Error('--port must be 0-65535');
@@ -303,9 +331,10 @@ function parseArgs(argv, env = process.env) {
 }
 
 const HELP = `NodeGSM headless server
-  nodegsm [--host 127.0.0.1] [--port ${DEFAULT_PORT}] [--data <dir>] [--https] [--trust-proxy] [--require-2fa] [--session-hours 12] [--no-auth]
+  nodegsm [--host 127.0.0.1] [--port ${DEFAULT_PORT}] [--data <dir>] [--https] [--trust-proxy] [--require-2fa] [--allow-origin https://pages.example] [--session-hours 12] [--no-auth]
   --https          the site is served over HTTPS by a reverse proxy: session cookies get the Secure flag
   --require-2fa    every account must set up two-factor authentication (TOTP) before it can use the app
+  --allow-origin   a web page on another site (the hosted web build) may use this server; repeat for more (env NODEGSM_ALLOWED_ORIGINS, comma separated)
   --trust-proxy    use X-Forwarded-For for the client address (rate limiting); only behind your own reverse proxy
   --no-auth        no login; only allowed on a loopback address
   Token: NODEGSM_TOKEN, or <data>/web-token (generated on first start). See docs/GUIDE-web-linux.md.`;

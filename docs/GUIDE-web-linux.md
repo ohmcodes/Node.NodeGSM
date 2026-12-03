@@ -25,6 +25,7 @@ Options (command line or environment):
 | `--data` | `NODEGSM_DATA` (or `WGSM_DATA`) | Linux: `$XDG_DATA_HOME/NodeGSM` or `~/.local/share/NodeGSM`; Windows: unchanged | Data folder |
 | - | `NODEGSM_TOKEN` | generated | Access token |
 | `--https` | `NODEGSM_HTTPS=1` | off | You terminate TLS in front: cookies get `Secure` |
+| `--allow-origin <https://site>` (repeatable) | `NODEGSM_ALLOWED_ORIGINS` (comma separated) | none | Let a separately hosted web build (`npm run build:web`) control this server; see GUIDE-relay |
 | `--trust-proxy` | `NODEGSM_TRUST_PROXY=1` | off | Use `X-Forwarded-For` for the login rate limit (only behind your own proxy) |
 | `--session-hours` | `NODEGSM_SESSION_HOURS` | `12` | Login session lifetime |
 | `--max-body` | `NODEGSM_MAX_BODY` | 4 MiB | Request body limit (bytes) |
@@ -66,7 +67,6 @@ The unit runs as the `nodegsm` user, binds `127.0.0.1`, and is hardened (`NoNewP
 ### Docker
 
 ```bash
-cp docker-compose.example.yml docker-compose.yml
 docker compose up -d --build
 docker compose logs nodegsm | grep -A3 "access token"
 ```
@@ -131,7 +131,7 @@ This is a scheduled task, not an installed Windows service: a real service needs
 
 ## Putting NodeGSM on the internet
 
-Best: **do not**. Use a VPN (WireGuard, Tailscale) or an SSH tunnel and keep the port closed. If you must publish it:
+Best: **do not**. Use a VPN (WireGuard, Tailscale), an SSH tunnel or the NodeGSM [relay](GUIDE-relay.md) (NodeGSM connects out to it; no port is opened) and keep the port closed. If you must publish it:
 1. TLS in front (`deploy/nginx.conf.example`, certbot), start with `--https --trust-proxy` (or tick both boxes in the desktop app). Never publish the plain HTTP port.
 2. Create the owner account **before** opening the port, use long unique passwords and turn on **Require two-factor**.
 3. Give people the lowest role they need: **viewer** for watching, **operator** (limited to their own servers) for people who only restart and use the console; viewers cannot touch files or consoles.

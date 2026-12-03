@@ -1,0 +1,13 @@
+{
+  "appId": "com.nodegsm.mobile",
+  "appName": "NodeGSM",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": ["*"]
+  },
+  "android": {
+    "appendUserAgent": "NodeGSMApp/0.0.1",
+    "allowMixedContent": false
+  }
+}

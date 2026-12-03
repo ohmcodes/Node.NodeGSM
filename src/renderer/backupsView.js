@@ -41,7 +41,7 @@ const bkWeb = () => typeof isWeb === 'function' && isWeb();
 async function bkAct(act, r, done) {
   if (act === 'open') {
     // web mode: real download through the authenticated HTTP endpoint; desktop: reveal the zip in Explorer
-    if (typeof isWeb === 'function' && isWeb()) { window.location.href = `/download/backup?folder=${encodeURIComponent(r.folder)}&file=${encodeURIComponent(r.file)}`; return; }
+    if (typeof isWeb === 'function' && isWeb()) { if (window.ngsmRemote && window.ngsmRemote.isStatic) { toast('Downloading a backup needs the server\'s own web page (the hosted web build cannot send the sign-in with a download link).'); return; } window.location.href = `/download/backup?folder=${encodeURIComponent(r.folder)}&file=${encodeURIComponent(r.file)}`; return; }
     return run('backupDownload', r.folder, r.file);
   }
   if (act === 'del') {

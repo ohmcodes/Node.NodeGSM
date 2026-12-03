@@ -126,3 +126,15 @@ The bot token is saved **unencrypted** in `settings.json` in the NodeGSM data fo
 - Commands missing: global commands take up to an hour; use the guild id for instant registration.
 - Commands show "not authorised": check the user id (not the username) and the role ids; roles work only with admin role ids.
 - Long updates: Discord allows editing the reply for 15 minutes; if an update takes longer the work still finishes, only the final message is lost (see the NGSM log).
+
+## Live status board (one message per server, edited in place)
+Instead of a new message for every event you can keep **one embed per server** in a channel. It shows the status (colour and text), game, address, players, map, uptime, server CPU / RAM, FPS / tick (when the game's plugin has a tick metric), latency and the host's CPU / RAM, plus the channel and server id. It is edited when something changes and never re-posted, so the channel stays clean.
+
+1. In Discord, open the channel > Edit channel > Integrations > Webhooks > New webhook, copy the URL.
+2. NodeGSM > **Discord** > *Live status board*: paste the webhook (or leave it empty to use the alert webhook), tick **One self-editing message per server**, Save.
+3. For each server: open it > **Automation** > *Discord status board* > tick *Show on the live status board*. Give a server its own channel by pasting a different webhook in its *Board channel webhook* field.
+4. **Refresh now** creates or updates all boards immediately.
+
+How it behaves: a start, stop or crash is shown within a few seconds; the numbers are refreshed every *Refresh every* seconds (30-3600, default 60) and only when they changed. The message id is remembered in `discord-status.json` in the data folder, so restarting NodeGSM edits the same message. If someone deletes a board message it is posted again on the next change. Unticking a server or removing it deletes its message. Boards never ping anybody (a message edit does not notify; use the alert webhooks above for pings).
+
+Limits: one board message per server; Discord allows roughly 5 requests per 2 seconds per webhook, which the shared send queue respects, so very many servers in one channel simply update one after another.

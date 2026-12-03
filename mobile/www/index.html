@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+<title>NodeGSM</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Node<b>GSM</b></h1>
+  <p class="muted">Pick the NodeGSM you want to control. Sign-in, two-factor and permissions happen on that NodeGSM, exactly like in a browser.</p>
+  <ul id="list"></ul>
+  <form id="add" autocomplete="off">
+    <h2>Add a connection</h2>
+    <label>Name <input id="name" placeholder="Home PC" maxlength="40"></label>
+    <label>Type
+      <select id="type"><option value="relay">Relay (recommended)</option><option value="direct">Direct (port forwarded)</option></select>
+    </label>
+    <div id="relayFields">
+      <label>Relay address <input id="relayUrl" placeholder="https://relay.example.com" inputmode="url"></label>
+      <label>Agent id <input id="relayId" placeholder="id shown in NodeGSM Settings > Relay" autocapitalize="off" spellcheck="false"></label>
+    </div>
+    <div id="directFields" hidden>
+      <label>Address <input id="directUrl" placeholder="https://home.example.com:8730" inputmode="url"></label>
+    </div>
+    <p id="err" class="err" role="alert"></p>
+    <button class="primary" type="submit">Add</button>
+  </form>
+  <p class="muted small">Only https:// addresses are accepted (passwords and sessions must be encrypted).</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

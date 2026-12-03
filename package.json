@@ -6,11 +6,13 @@
   "scripts": {
     "start": "electron .",
     "serve": "node src/server/headless.js",
+    "relay": "node src/relay/index.js",
     "serve:dev": "node --watch src/server/headless.js --port 8731",
     "test": "node test/smoke.js",
     "dist": "electron-builder --win",
     "pack": "electron-builder --win --dir",
-    "icons": "node scripts/build-icons.js"
+    "icons": "node scripts/build-icons.js",
+    "build:web": "node scripts/build-web.js"
   },
   "license": "MIT",
   "dependencies": {

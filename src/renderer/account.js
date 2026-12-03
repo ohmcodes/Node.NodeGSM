@@ -6,8 +6,8 @@
   function say(t, bad) { msg.textContent = t; msg.style.color = bad ? 'var(--bad)' : 'var(--muted)'; }
   async function call(name) {
     var args = Array.prototype.slice.call(arguments, 1);
-    var r = await fetch('/api/' + encodeURIComponent(name), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ args: args }) });
-    if (r.status === 401) { location.href = '/login.html'; throw new Error('Signed out'); }
+    var r = await window.ngsmRemote.fetch('api/' + encodeURIComponent(name), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ args: args }) });
+    if (r.status === 401) { location.href = 'login.html'; throw new Error('Signed out'); }
     var j = await r.json();
     if (!j.ok) throw new Error(j.error || 'Request failed');
     return j.data;
@@ -46,7 +46,7 @@
       say('Passkey added.'); await paint();
     });
   };
-  $('acOut').onclick = async function () { await fetch('/logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' }); location.href = '/login.html'; };
+  $('acOut').onclick = async function () { await window.ngsmRemote.fetch('logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); window.ngsmRemote.setToken(''); location.href = 'login.html'; };
   $('acOthers').onclick = function () { act(async function () { var n = await call('webSignOutOthers'); say(n + ' other session(s) signed out.'); }); };
   $('pwBtn').onclick = function () { act(async function () { await call('webPasswordChange', $('pwOld').value, $('pwNew').value); $('pwOld').value = ''; $('pwNew').value = ''; say('Password changed.'); }); };
   $('tfBegin').onclick = function () { act(async function () { var t = await call('webTotpBegin'); $('tfSecret').textContent = t.secret.replace(/(.{4})/g, '$1 ').trim(); $('tfUri').textContent = 'otpauth link'; $('tfUri').href = t.uri; $('tfSetup').hidden = false; }); };

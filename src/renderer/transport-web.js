@@ -4,16 +4,19 @@
 // In the Electron app preload.js has already defined window.wgsm, so this file does nothing there.
 (function () {
   if (window.wgsm) return;
+  var R = window.ngsmRemote || { url: function (p) { return p; }, fetch: function (p, i) { return fetch(p, Object.assign({ credentials: 'same-origin' }, i)); }, wsUrl: function () { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + baseDir() + 'ws'; }, wsProtocols: function () { return undefined; } };
   var listeners = Object.create(null);
   var ws = null; var delay = 500; var closedByPage = false;
 
-  function toLogin() { if (location.pathname !== '/login.html') location.href = '/login.html'; }
+  // every page lives at the root of the site, so relative URLs work both directly and behind a relay prefix (/r/<id>/)
+  function toLogin() { if (!/login.html$/.test(location.pathname)) location.href = 'login.html'; }
+  function baseDir() { return location.pathname.replace(/[^/]*$/, ''); }
 
   async function call(name, ...args) {
     var r;
     try {
-      r = await fetch('/api/' + encodeURIComponent(name), {
-        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ args: args }),
+      r = await R.fetch('api/' + encodeURIComponent(name), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ args: args }),
       });
     } catch (e) { throw new Error('Cannot reach the NodeGSM server'); }
     if (r.status === 401) { toLogin(); throw new Error('Signed out - please log in again'); }
@@ -28,8 +31,7 @@
   }
 
   function connect() {
-    var url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
-    try { ws = new WebSocket(url); } catch (e) { return retry(); }
+    try { var pr = R.wsProtocols(); ws = pr ? new WebSocket(R.wsUrl(), pr) : new WebSocket(R.wsUrl()); } catch (e) { return retry(); }
     ws.onopen = function () { delay = 500; };
     ws.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -47,11 +49,14 @@
     var d = delay; delay = Math.min(delay * 2, 15000);
     setTimeout(async function () {
       // a refused upgrade (expired session) looks like a plain close: probe the API to tell, so we can redirect to login
-      try { var r = await fetch('/api/platformInfo', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{"args":[]}' }); if (r.status === 401) return toLogin(); } catch (e) { /* server down: keep retrying */ }
+      try { var r = await R.fetch('api/platformInfo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"args":[]}' }); if (r.status === 401) return toLogin(); } catch (e) { /* server down: keep retrying */ }
       connect();
     }, d);
   }
   window.addEventListener('beforeunload', function () { closedByPage = true; if (ws) try { ws.close(); } catch (e) { /* ignore */ } });
+
+  // installable web app (Add to Home screen): relative URL, so it also works behind the relay prefix /r/<id>/
+  try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () { /* optional */ }); } catch (e) { /* optional */ }
 
   window.wgsm = { call: call, on: on, mode: 'web' };
   connect();

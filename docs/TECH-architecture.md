@@ -29,6 +29,9 @@ This document grows with each release. It describes what exists today.
 - **Shutdown:** SIGINT / SIGTERM -> close sockets and HTTP server -> `core.stop()` (collector, services, `mgr.shutdown()` = the same path as quitting the desktop app). A second signal forces exit.
 - **Logging:** tokens and cookies are never logged; there is no access log. Crashes go to `<data>/logs/crash.log`.
 
+### Relay (`src/relay`, `src/main/relayAgent.js`)
+An optional outbound connection that lets browsers and the phone reach a NodeGSM that has no open port. **Relay server** (`src/relay/server.js`): HTTP + `ws`; agents connect to `/agent`, clients use `/r/<id>/...` (HTTP) and `/r/<id>/ws`; `tunnel.js` turns them into frames; `agents.js` keeps `agents.json` (id, `sha256(secret)`, limits, suspended) and one-time invites. **Agent** (`relayAgent.js`): one WebSocket to the relay with backoff and a watchdog; forwards HTTP and WebSocket frames to the local server (`127.0.0.1`), which does all authentication. `startServer({ relay })` starts it; `applyWeb()` starts the local server when the web OR the relay setting is on (relay only = loopback bind, ephemeral port). Rules and reasons: [GUIDELINES.md](GUIDELINES.md). Protocol: [TECH-api.md](TECH-api.md#relay-tunnel-protocol).
+
 ## Platform layer
 `src/main/platform.js` isolates everything OS specific; the other modules call it instead of `taskkill` / PowerShell / `.exe` paths. Windows behaviour is unchanged; Linux is unit-tested with injected fakes only.
 

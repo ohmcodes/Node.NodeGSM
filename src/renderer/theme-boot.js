@@ -17,3 +17,14 @@
     r.dataset.navCollapsed = u.navCollapsed ? '1' : '0';
   } catch (e) { /* defaults: nothing collapsed */ }
 })();
+
+// Inside the NodeGSM Android app (user agent contains "NodeGSMApp"): a small button returns to the connection list (the app's own screen).
+(function () {
+  if (!/NodeGSMApp/.test(navigator.userAgent || '')) return;
+  document.addEventListener('DOMContentLoaded', function () {
+    var a = document.createElement('a');
+    a.href = 'https://localhost/'; a.textContent = 'Connections';
+    a.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;font:12px system-ui,sans-serif;padding:6px 10px;border-radius:14px;background:rgba(20,22,28,.85);color:#e6e8ee;text-decoration:none;border:1px solid #2e3340';
+    document.body.appendChild(a);
+  });
+})();

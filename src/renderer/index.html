@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<link rel="manifest" href="manifest.webmanifest">
 <title>NodeGSM</title>
 <link rel="icon" type="image/png" href="../../assets/icon-32.png">
 <script src="theme-boot.js"></script>
@@ -146,6 +149,10 @@
     <h4>Webhook alerts</h4>
     <div class="row"><input id="dcWebhook" placeholder="https://discord.com/api/webhooks/..." autocomplete="off" spellcheck="false"><button type="button" id="dcTest" title="Saves, then posts a test message to this webhook">Send test</button><button type="button" id="dcSaveHook" class="primary">Save</button></div>
     <div id="dcHookMsg" class="small muted"></div>
+    <h4 style="margin-top:14px">Live status board</h4>
+    <label class="srow"><span>One self-editing message per server<small>Each server you tick under <b>server &gt; Automation &gt; Discord</b> gets one embed (status, players, CPU / RAM, FPS / tick, latency, uptime) in the channel of the webhook. It is edited in place when something changes, never re-posted.</small></span><input type="checkbox" class="switch" id="dcStatOn"></label>
+    <div class="row"><input id="dcStatHook" placeholder="board channel webhook (empty = the alert webhook above)" autocomplete="off" spellcheck="false"><label class="small">Refresh every <input id="dcStatSec" type="number" min="30" max="3600" value="60" style="width:70px"> s</label><button type="button" id="dcStatSave" class="primary">Save</button><button type="button" id="dcStatNow" title="Posts or edits every board now">Refresh now</button></div>
+    <div id="dcStatMsg" class="small muted"></div>
     <p class="muted small">This global webhook receives the events switched on below. A server can also have its own webhook and per-event overrides (server &gt; Automation tab). Only discord.com / discordapp.com webhook URLs are accepted.</p>
     <div class="dc-grid">
       <div class="dc-left"><h4>Events</h4><div id="dcEvents"></div></div>
@@ -306,6 +313,7 @@
 </dialog>
 
 <div id="toast"></div>
+<script src="remote.js"></script>
 <script src="transport-web.js"></script>
 <script src="links.js"></script>
 <script src="tick.js"></script>

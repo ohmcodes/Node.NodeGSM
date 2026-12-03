@@ -1,4 +1,4 @@
-# NodeGSM headless (web mode) image. Build: docker build -t nodegsm .   Run: see docker-compose.example.yml
+# NodeGSM headless (web mode) image. Build: docker build -t nodegsm .   Run: see docker-compose.yaml
 # Game servers run INSIDE this container. SteamCMD needs the 32-bit runtime libraries, installed below.
 FROM node:20-slim
 

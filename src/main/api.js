@@ -25,15 +25,26 @@ const discordPerms = require('./services/discordPermissions');
 /** Settings as the renderer sees them: the bot token never leaves the main process (botTokenSet tells whether one is saved). */
 function publicSettings(s) {
   const { botToken, ...discord } = (s && s.discord) || {};
-  return { ...s, discord: { ...discord, botTokenSet: !!botToken } };
+  const { secret, ...relay } = (s && s.relay) || {};   // the relay secret stays in the main process too (secretSet tells whether one is saved)
+  return { ...s, discord: { ...discord, botTokenSet: !!botToken }, relay: { ...relay, secretSet: !!secret } };
 }
 /** Settings patch from the renderer: a blank / missing token keeps the saved one; clearBotToken:true removes it. */
 function cleanSettingsPatch(p) {
-  if (!p || !p.discord || typeof p.discord !== 'object') return p;
-  const { clearBotToken, botTokenSet, ...d } = p.discord;
-  if (clearBotToken === true) d.botToken = '';
-  else if (typeof d.botToken !== 'string' || !d.botToken.trim()) delete d.botToken;
-  return { ...p, discord: d };
+  if (!p) return p;
+  let out = p;
+  if (p.discord && typeof p.discord === 'object') {
+    const { clearBotToken, botTokenSet, ...d } = p.discord;
+    if (clearBotToken === true) d.botToken = '';
+    else if (typeof d.botToken !== 'string' || !d.botToken.trim()) delete d.botToken;
+    out = { ...out, discord: d };
+  }
+  if (p.relay && typeof p.relay === 'object') {
+    const { secretSet, clearSecret, ...r } = p.relay;
+    if (clearSecret === true) r.secret = '';
+    else if (typeof r.secret !== 'string' || !r.secret.trim()) delete r.secret;   // blank keeps the saved secret
+    out = { ...out, relay: r };
+  }
+  return out;
 }
 
 function buildApi(ctx) {
@@ -141,6 +152,8 @@ function buildApi(ctx) {
       return { ok: r.ok, needGuard: !!r.needGuard, error: r.error || '', username: r.ok ? String(user).trim() : (mgr.settings.steam || {}).username || '' };
     },
     steamLogout: async () => { await mgr.steam.logout(); mgr.saveSettings({ steam: { username: '' } }); return { username: '' }; },
+    discordStatusInfo: () => svc('discordStatus').info(),
+    discordStatusRefresh: () => svc('discordStatus').refresh(),   // live status board: post / edit every board now
     discordBotStatus: () => svc('discordBot').status(),
     discordBotRestart: async () => svc('discordBot').restart(),
     // validates the token format only (no network); without an argument it checks the saved token
@@ -159,8 +172,9 @@ function buildApi(ctx) {
     settings: () => publicSettings(mgr.settings),
     saveSettings: (p) => {
       const s = mgr.saveSettings(cleanSettingsPatch(p));
-      if (ctx.discordBot) ctx.discordBot.apply().catch(() => {});   // reconnects only when the bot fields changed
-      if (app && app.setLoginItemSettings) app.setLoginItemSettings({ openAtLogin: !!s.startOnLogin, args: s.web && s.web.enabled ? ['--hidden'] : [] });   // with Web access on, a login start stays in the tray
+      if (ctx.discordBot) ctx.discordBot.apply().catch(() => {});
+      if (ctx.discordStatus) ctx.discordStatus.sync().catch(() => {});   // board on / off / webhook / interval changed   // reconnects only when the bot fields changed
+      if (app && app.setLoginItemSettings) app.setLoginItemSettings({ openAtLogin: !!s.startOnLogin, args: (s.web && s.web.enabled) || (s.relay && s.relay.enabled) ? ['--hidden'] : [] });   // with Web access on, a login start stays in the tray
       if (nativeTheme) nativeTheme.themeSource = s.theme;
       const win = getWin && getWin();
       if (win && !win.isDestroyed()) win.setBackgroundColor(currentBg());

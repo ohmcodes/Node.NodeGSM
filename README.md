@@ -43,7 +43,8 @@ npm run serve          # http://127.0.0.1:8730 - the first start prints the acce
 ```
 - **Accounts:** the first visit shows a setup page (the access token printed on first start, or `NODEGSM_TOKEN`, is needed once) to create the owner account. After that people sign in with username + password, optionally with an authenticator app (TOTP). Roles: owner, admin, viewer. Lockout, rate limit and an audit trail in the NGSM log. Binds `127.0.0.1` by default; it refuses a public bind without authentication. There is **no built-in TLS**: put a reverse proxy in front (`deploy/nginx.conf.example`) and read [Putting NodeGSM on the internet](docs/GUIDE-web-linux.md#putting-nodegsm-on-the-internet) before exposing it.
 - **From the desktop app:** **Settings > Web access** serves the same page from the running exe (no second program). It starts with the app; with *Start NodeGSM on Windows login* the app starts in the tray, so the page is back after a reboot and sign-in. Network access is refused until an owner account exists.
-- Docker: `docker compose -f docker-compose.example.yml up -d --build` (see `Dockerfile`); systemd: `deploy/nodegsm.service`.
+- **Relay (no open port):** NodeGSM can connect out to a relay you host (`npm run relay`, Settings > Web access > Relay) so a browser or the phone can reach it from anywhere: [docs/GUIDE-relay.md](docs/GUIDE-relay.md). The web page is also a mobile layout / installable app; an Android shell is in `mobile/`.
+- Docker: `docker compose up -d --build` (see `Dockerfile`); systemd: `deploy/nodegsm.service`.
 - **Security notes:** an owner or admin account gives full control of your game servers (files, console, RCON) - use strong passwords, two-factor, TLS, a dedicated unprivileged user and publish only the game ports. Desktop-only features (folder picker, open in Explorer, tray, start on login, restart) are hidden in web mode.
 - **Linux is declared but untested:** the platform layer is unit-tested only and the games `mc`, `csgo`, `rust`, `palworld` are *declared, untested* for Linux. Everything else stays Windows only. Full guide: [docs/GUIDE-web-linux.md](docs/GUIDE-web-linux.md).
 
@@ -95,6 +96,10 @@ The logo is hand-written SVG in [`assets/`](assets) (`logo.svg` mark, `logo-word
 | [docs/GUIDE-clusters.md](docs/GUIDE-clusters.md) | clusters: create, update, config sync (protected keys, `NGSM:ignore`), clear folders |
 | [docs/GUIDE-logging.md](docs/GUIDE-logging.md) | the NGSM event log: where it is, the format, retention, plugin patterns, the Logs screen |
 | [docs/GUIDE-web-linux.md](docs/GUIDE-web-linux.md) | web mode and Linux: install on Ubuntu / Debian, systemd, Docker, nginx + TLS, first login, hardening checklist, what does not work in web mode, per-game Linux caveats |
+| [docs/GUIDE-relay.md](docs/GUIDE-relay.md) | the relay: reach NodeGSM from anywhere without an open port, run your own or offer one, phone app |
+| [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) | how app, web server, relay, hosted web build and phone app fit together, with a step-by-step run guide |
+| [docs/TECH-DEBT.md](docs/TECH-DEBT.md) | technical debt and unverified items, numbered |
+| [docs/GUIDELINES.md](docs/GUIDELINES.md) | developer guideline: why the relay, web UI and file handling are built the way they are |
 | [docs/GUIDE-discord.md](docs/GUIDE-discord.md) | Discord webhook alerts, the embed editor, per-server overrides, the slash-command bot (setup, permissions, token warning) |
 | [docs/README.md](docs/README.md) | index of all guides and technical documents |
 | [docs/TECH-architecture.md](docs/TECH-architecture.md) | event bus, services, log format, data files (for contributors) |

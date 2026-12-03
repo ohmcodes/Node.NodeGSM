@@ -200,6 +200,26 @@ $('#dcBotCopy').onclick = async () => {
 };
 api.on('discordBot', (st) => { bt.st = st; btPaintStatus(); });
 
+/** Live status board card (settings.discord.status). */
+function dcStatFill(d) { const x = (d && d.status) || {}; $('#dcStatOn').checked = !!x.enabled; $('#dcStatHook').value = x.webhookUrl || ''; $('#dcStatSec').value = x.intervalSec || 60; }
+function dcStatMsg(t, bad) { const m = $('#dcStatMsg'); m.textContent = t || ''; m.className = 'small ' + (bad ? 'dc-bad' : 'muted'); }
+async function dcStatSave(quiet) {
+  const hook = $('#dcStatHook').value.trim();
+  const s = await run('saveSettings', { discord: { status: { enabled: $('#dcStatOn').checked, webhookUrl: hook, intervalSec: Number($('#dcStatSec').value) } } });
+  if (!s) return false;
+  appSettings.discord = s.discord;
+  if (hook && !s.discord.status.webhookUrl) { dcStatMsg('Not saved: the webhook must look like https://discord.com/api/webhooks/<id>/<token>.', true); return false; }
+  if (!quiet) toast('Status board saved');
+  return true;
+}
+$('#dcStatSave').onclick = () => dcStatSave();
+$('#dcStatOn').onchange = () => dcStatSave();
+$('#dcStatNow').onclick = async () => {
+  if (!(await dcStatSave(true))) return;
+  dcStatMsg('Updating ...'); const r = await run('discordStatusRefresh'); if (!r) { dcStatMsg(''); return; }
+  dcStatMsg(r.error ? 'Discord problem: ' + r.error : r.boards && r.boards.length ? r.boards.length + ' board message(s) up to date.' : 'No server is on the board yet: tick "Show on the status board" in a server (Automation > Discord).', !!r.error);
+};
+
 async function openDiscordView() {
   const [info, st, bst, bcmds] = await Promise.all([run('discordInfo'), run('settings'), run('discordBotStatus'), run('discordBotCommands')]);
   if (!info) return;
@@ -210,6 +230,7 @@ async function openDiscordView() {
   dc.templates = {}; for (const e of info.events) dc.templates[e.key] = JSON.parse(JSON.stringify(info.templates[e.key]));
   if (!dc.sel || !dc.templates[dc.sel]) dc.sel = info.events[0] && info.events[0].key;
   $('#dcWebhook').value = dc.hook; dcHookMsg('');
+  dcStatFill(d); dcStatMsg('');
   bt.st = bst || bt.st; bt.cmds = bcmds || []; btFill(d); btPaintStatus(); btPaintCmds();
   dcRenderEvents(); dcRenderEditor();
 }

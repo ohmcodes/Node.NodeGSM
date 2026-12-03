@@ -21,19 +21,41 @@ const DEFAULTS = {
   dashboardChart: 'players',  // players | cpu | memory | tick | latency
   ui: { leftCollapsed: false, rightCollapsed: false, bottomCollapsed: false, navCollapsed: false }, // panel collapse state
   headerStats: { cpu: true, ram: true, disk: false, servers: true, players: false, tick: false },  // header info bar
-  discord: { webhookUrl: '', botEnabled: false, botToken: '', applicationId: '', guildId: '', allowedUserIds: [], adminRoleIds: [], permissions: [], allowRawCommands: false, events: {}, templates: {} },
+  discord: { webhookUrl: '', botEnabled: false, botToken: '', applicationId: '', guildId: '', allowedUserIds: [], adminRoleIds: [], permissions: [], allowRawCommands: false, events: {}, templates: {}, status: { enabled: false, webhookUrl: '', intervalSec: 60 } },
   logging: { retentionDays: 30 }, // NGSM event log retention
   steam: { username: '' },   // the Steam account signed in under Settings > Steam account (only the name; SteamCMD keeps its own login token, NodeGSM never stores the password)
-  web: { enabled: false, host: '127.0.0.1', port: 8730, https: false, trustProxy: false, require2fa: false, sessionHours: 12 }, // Web access: the browser UI served by the desktop app (accounts: <data>/web-users.json)
+  web: { enabled: false, host: '127.0.0.1', port: 8730, https: false, trustProxy: false, require2fa: false, sessionHours: 12, allowedOrigins: [] }, // Web access: the browser UI served by the desktop app (accounts: <data>/web-users.json)
+  relay: { enabled: false, url: '', id: '', secret: '' }, // Relay: outbound connection to your NodeGSM relay (src/relay) so the web / phone app can reach this PC without an open port
   catalogueUrl: '',           // plugin catalogue: https:// address or a local folder; '' = the official catalogue
 };
 const HOST = /^(?:[A-Za-z0-9.-]{1,253}|\[?[0-9A-Fa-f:]{2,45}\]?)$/;
+/** Web pages on other sites that may use this server (CORS): exact https:// origins, http:// only for localhost. Anything else is dropped. */
+function sanitizeOrigins(v) {
+  const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[\s,]+/) : [];
+  const out = [];
+  for (const x of list) {
+    try {
+      const u = new URL(String(x).trim()); const local = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(u.hostname);
+      if ((u.protocol === 'https:' || (u.protocol === 'http:' && local)) && !u.username && !u.password && u.hostname !== '*' && !out.includes(u.origin)) out.push(u.origin);
+    } catch { /* not a URL */ }
+  }
+  return out.slice(0, 10);
+}
 /** Web access settings: bind address, port, HTTPS / proxy flags. Invalid values fall back to the safe default (loopback, 8730). */
 function sanitizeWeb(v) {
   const d = DEFAULTS.web; v = v && typeof v === 'object' ? v : {};
   const host = typeof v.host === 'string' && HOST.test(v.host.trim()) ? v.host.trim().replace(/^\[|\]$/g, '') : d.host;
   const port = Math.round(Number(v.port)); const hrs = Math.round(Number(v.sessionHours));
-  return { enabled: v.enabled === true, host, port: port >= 1 && port <= 65535 ? port : d.port, https: v.https === true, trustProxy: v.trustProxy === true, require2fa: v.require2fa === true, sessionHours: hrs >= 1 && hrs <= 720 ? hrs : d.sessionHours };
+  return { enabled: v.enabled === true, host, port: port >= 1 && port <= 65535 ? port : d.port, https: v.https === true, trustProxy: v.trustProxy === true, require2fa: v.require2fa === true, sessionHours: hrs >= 1 && hrs <= 720 ? hrs : d.sessionHours, allowedOrigins: sanitizeOrigins(v.allowedOrigins) };
+}
+/** Relay: https:// (or http:// for localhost tests) base address, agent id and secret. Invalid parts become ''. */
+function sanitizeRelay(v) {
+  v = v && typeof v === 'object' ? v : {};
+  let url = '';
+  try { const u = new URL(String(v.url || '').trim()); const local = /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(u.hostname); if (u.protocol === 'https:' || (u.protocol === 'http:' && local)) url = (u.origin + u.pathname).replace(/\/+$/, ''); } catch { /* not a URL */ }
+  const id = typeof v.id === 'string' && /^[a-f0-9]{16,64}$/.test(v.id.trim()) ? v.id.trim() : '';
+  const secret = typeof v.secret === 'string' && /^[A-Za-z0-9_-]{16,128}$/.test(v.secret.trim()) ? v.secret.trim() : '';
+  return { enabled: v.enabled === true, url, id, secret };
 }
 const VIEWS = ['servers', 'table', 'dashboard'];
 const CHARTS = ['players', 'cpu', 'memory', 'tick', 'latency'];
@@ -98,6 +120,12 @@ function sanitizeServerDiscord(patch) {
   if ('discordEvents' in patch) out.discordEvents = sanitizeEventToggles(patch.discordEvents);
   if ('discordAllowedUserIds' in patch) out.discordAllowedUserIds = idList(patch.discordAllowedUserIds);   // bot: only these users (and admin roles) may control this server; empty = no extra restriction
   if ('discordMessage' in patch) out.discordMessage = str(patch.discordMessage, 500);
+  if ('discordStatus' in patch) out.discordStatus = !!patch.discordStatus;   // show this server on the live status board
+  if ('discordStatusWebhook' in patch) {   // channel of this server's board message (empty = the global status / alert webhook)
+    const raw = str(patch.discordStatusWebhook, 500);
+    if (raw && !isDiscordWebhook(raw)) throw new Error('Not a Discord webhook URL (expected https://discord.com/api/webhooks/<id>/<token>)');
+    out.discordStatusWebhook = raw;
+  }
   if ('discordWebhook' in patch) {
     const raw = str(patch.discordWebhook, 500);
     if (raw && !isDiscordWebhook(raw)) throw new Error('Not a Discord webhook URL (expected https://discord.com/api/webhooks/<id>/<token>)');
@@ -202,12 +230,18 @@ function sanitizeServerAutoClear(patch) {
   return out;
 }
 
+/** Live status board (one self-editing embed per server): on/off, webhook of the channel (empty = the alert webhook), refresh interval 30-3600 s. */
+function sanitizeStatus(v) {
+  v = v && typeof v === 'object' ? v : {};
+  const n = Math.round(Number(v.intervalSec));
+  return { enabled: v.enabled === true, webhookUrl: webhook(v.webhookUrl), intervalSec: n >= 30 && n <= 3600 ? n : 60 };
+}
 function sanitizeDiscord(v) {
   v = v && typeof v === 'object' ? v : {};
   return {
     webhookUrl: webhook(v.webhookUrl), botEnabled: v.botEnabled === true, botToken: str(v.botToken, 200).replace(/^Bot\s+/i, ''), applicationId: str(v.applicationId, 30), guildId: str(v.guildId, 30),
     allowedUserIds: idList(v.allowedUserIds), adminRoleIds: idList(v.adminRoleIds), permissions: sanitizePermissions(v.permissions), allowRawCommands: v.allowRawCommands === true,
-    events: sanitizeEventToggles(v.events), templates: sanitizeTemplates(v.templates),
+    events: sanitizeEventToggles(v.events), templates: sanitizeTemplates(v.templates), status: sanitizeStatus(v.status),
   };
 }
 
@@ -226,6 +260,7 @@ function sanitize(patch) {
     else if (k === 'discord') { if (v && typeof v === 'object') out.discord = sanitizeDiscord(v); }
     else if (k === 'logging') { if (v && typeof v === 'object') { const d = Math.round(Number(v.retentionDays)); out.logging = { retentionDays: d >= 1 && d <= 3650 ? d : DEFAULTS.logging.retentionDays }; } }
     else if (k === 'web') { if (v && typeof v === 'object') out.web = sanitizeWeb(v); }
+    else if (k === 'relay') { if (v && typeof v === 'object') out.relay = sanitizeRelay(v); }
     else if (k === 'steam') { if (v && typeof v === 'object') { const u = str(v.username, 64); out.steam = { username: u === '' || /^[A-Za-z0-9_.@-]{2,64}$/.test(u) ? u : '' }; } }
     else if (k === 'catalogueUrl') { const s = str(v, 300); if (s === '' || require('./catalogue').normalizeBase(s)) out.catalogueUrl = s; }
     else if (typeof DEFAULTS[k] === 'boolean') out[k] = !!v;
@@ -242,4 +277,4 @@ function read(dataDir) {
 /** 'system' -> dark/light depending on Windows */
 const resolveTheme = (theme, systemDark) => (theme === 'system' ? (systemDark ? 'dark' : 'light') : theme === 'light' ? 'light' : 'dark');
 
-module.exports = { sanitizeRconSchedule, sanitizeBackupSchedule, sanitizeWeb, DEFAULTS, THEMES, sanitize, read, resolveTheme, isDiscordWebhook, sanitizeTemplate, sanitizeServerDiscord, sanitizeServerBackup, sanitizeAutoClear, sanitizeAutoClearRule, sanitizeServerAutoClear, relFolder };
+module.exports = { sanitizeRconSchedule, sanitizeBackupSchedule, sanitizeWeb, sanitizeOrigins, sanitizeRelay, DEFAULTS, THEMES, sanitize, read, resolveTheme, isDiscordWebhook, sanitizeTemplate, sanitizeServerDiscord, sanitizeServerBackup, sanitizeAutoClear, sanitizeAutoClearRule, sanitizeServerAutoClear, relFolder };

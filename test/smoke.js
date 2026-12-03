@@ -1553,7 +1553,7 @@ const spawnKill = (pid) => require('child_process').spawnSync('taskkill', ['/PID
     const J = { 'Content-Type': 'application/json' };
     let r = await rq(port, 'GET', '/healthz'); eq([r.status, r.json()], [200, { ok: true }], '/healthz is open and returns only {ok:true}');
     r = await rq(port, 'POST', '/api/list', { headers: J, body: '{"args":[]}' }); assert.strictEqual(r.status, 401, 'unauthenticated API call');
-    r = await rq(port, 'GET', '/'); assert(r.status === 302 && r.headers.location === '/login.html', 'index redirects to the login page'); assert.strictEqual((await rq(port, 'GET', '/app.js')).status, 401, 'app files need a login');
+    r = await rq(port, 'GET', '/'); assert(r.status === 302 && r.headers.location === 'login.html', 'index redirects to the login page (relative, so it also works behind the relay prefix)'); assert.strictEqual((await rq(port, 'GET', '/app.js')).status, 401, 'app files need a login');
     r = await rq(port, 'GET', '/login.html'); assert(r.status === 200 && /connect-src 'self'/.test(r.headers['content-security-policy']) && !/<script>/.test(r.text) && /login\.js/.test(r.text), 'login page: CSP header, no inline script');
     assert.strictEqual((await rq(port, 'GET', '/login.js')).status, 200);
     const idx = fs.readFileSync(path.join(R, 'src', 'renderer', 'index.html'), 'utf8'); assert(!/<script>/.test(idx) && idx.indexOf('transport-web.js') < idx.indexOf('app.js') && !/onclick=/.test(idx), 'index.html: no inline scripts, transport before app');
@@ -1675,7 +1675,7 @@ const spawnKill = (pid) => require('child_process').spawnSync('taskkill', ['/PID
       SA.webAccess.setRequire2fa(true);
       r = await post('/login', { username: 'viewer1', password: 'new viewer password 9' }); assert(r.status === 200 && r.json().limited === true, 'login flags the session as limited'); const limCk = ck(r);
       assert.strictEqual((await call(limCk, 'list')).status, 403, 'limited session cannot use the app'); assert((await call(limCk, 'webAccount')).json().data.limited, 'but can read its account');
-      r = await rq(pa, 'GET', '/', { headers: { Cookie: limCk } }); assert(r.status === 302 && r.headers.location === '/account.html', 'index redirects to the account page'); assert.strictEqual((await rq(pa, 'GET', '/account.html', { headers: { Cookie: limCk } })).status, 200);
+      r = await rq(pa, 'GET', '/', { headers: { Cookie: limCk } }); assert(r.status === 302 && r.headers.location === 'account.html', 'index redirects to the account page'); assert.strictEqual((await rq(pa, 'GET', '/account.html', { headers: { Cookie: limCk } })).status, 200);
       assert.strictEqual((await rq(pa, 'GET', '/account.html')).status, 302, 'account page needs a session');
       r = await call(limCk, 'webTotpBegin'); r = await call(limCk, 'webTotpConfirm', TOTP.code(r.json().data.secret, TOTP.stepOf())); assert(r.json().ok); assert.strictEqual((await call(limCk, 'list')).status, 200, 'enrolling lifts the restriction');
       r = await call(limCk, 'webTotpDisable', 'new viewer password 9'); assert(!r.json().ok && /required/.test(r.json().error), '2FA cannot be turned off while required');
@@ -1684,7 +1684,7 @@ const spawnKill = (pid) => require('child_process').spawnSync('taskkill', ['/PID
       const logs = fs.readdirSync(path.join(ad, 'logs')).filter((f) => /^ngsm-/.test(f)).map((f) => fs.readFileSync(path.join(ad, 'logs', f), 'utf8')).join('\n');
       assert(/web:login-failed/.test(logs) && /web:login"/.test(logs) && /web:user-created/.test(logs) && /web:password-reset/.test(logs), 'sign-ins, failures and account changes are in the NGSM log'); assert(!/correct horse|admin password|viewer password|new viewer|brand new/.test(logs) && !logs.includes(TOKEN), 'no password or token in the log');
       // settings sanitising and platform feature flag
-      const SET = require('../src/main/settings'); eq(SET.sanitize({ web: { enabled: true, host: 'bad host!', port: 70000, https: 1, require2fa: true } }).web, { enabled: true, host: '127.0.0.1', port: 8730, https: false, trustProxy: false, require2fa: true, sessionHours: 12 }, 'web settings sanitised (safe defaults)'); eq(SET.DEFAULTS.web.enabled, false, 'web access is off by default');
+      const SET = require('../src/main/settings'); eq(SET.sanitize({ web: { enabled: true, host: 'bad host!', port: 70000, https: 1, require2fa: true } }).web, { enabled: true, host: '127.0.0.1', port: 8730, https: false, trustProxy: false, require2fa: true, sessionHours: 12, allowedOrigins: [] }, 'web settings sanitised (safe defaults)'); eq(SET.DEFAULTS.web.enabled, false, 'web access is off by default');
       assert(require('../src/main/core').platformInfo('desktop').features.webAccess === true && require('../src/main/core').platformInfo('web').features.webAccess === false, 'only the desktop app shows the server controls');
       for (const f of ['src/renderer/account.html', 'src/renderer/account.js', 'src/renderer/webAccessView.js', 'src/server/users.js', 'src/server/totp.js', 'src/server/webAccess.js']) assert(fs.existsSync(path.join(R, f)), f + ' exists');
       await SA.close(); fs.rmSync(ad, { recursive: true, force: true });
@@ -1698,7 +1698,7 @@ const spawnKill = (pid) => require('child_process').spawnSync('taskkill', ['/PID
       await SE.close(); assert(!coreStopped, 'closing the embedded web server leaves the app core running'); fs.rmSync(ed, { recursive: true, force: true });
     }
     // files and docs exist
-    for (const f of ['Dockerfile', '.dockerignore', 'docker-compose.example.yml', 'deploy/nodegsm.service', 'deploy/nginx.conf.example', 'docs/GUIDE-web-linux.md', 'src/renderer/transport-web.js', 'src/renderer/login.html', 'src/renderer/login.js']) assert(fs.existsSync(path.join(R, f)), f + ' exists');
+    for (const f of ['Dockerfile', '.dockerignore', 'docker-compose.yaml', 'deploy/nodegsm.service', 'deploy/nginx.conf.example', 'docs/GUIDE-web-linux.md', 'src/renderer/transport-web.js', 'src/renderer/login.html', 'src/renderer/login.js']) assert(fs.existsSync(path.join(R, f)), f + ' exists');
     const df = fs.readFileSync(path.join(R, 'Dockerfile'), 'utf8'); assert(/node:20-slim/.test(df) && /USER /.test(df) && /VOLUME/.test(df) && /8730/.test(df) && /healthz/.test(df), 'Dockerfile basics');
     const pj9 = JSON.parse(fs.readFileSync(path.join(R, 'package.json'), 'utf8')); assert(pj9.scripts.serve && pj9.scripts['serve:dev'] && pj9.bin.nodegsm && /^\d+\.\d+\.\d+$/.test(pj9.dependencies.ws), 'package.json: serve scripts, bin and a pinned ws');
     fs.rmSync(hdir, { recursive: true, force: true });
@@ -2011,6 +2011,127 @@ const spawnKill = (pid) => require('child_process').spawnSync('taskkill', ['/PID
     assert.strictEqual(require('../src/main/settings').sanitize({ catalogueUrl: 'ftp://nope' }).catalogueUrl, undefined, 'settings drop a bad catalogue address');
     eq(require('../src/main/settings').sanitize({ catalogueUrl: 'https://x.github.io/c/' }).catalogueUrl, 'https://x.github.io/c/');
     fs.rmSync(cdir, { recursive: true, force: true }); fs.rmSync(cdata, { recursive: true, force: true });
+  }
+
+  { // relay: tunnel from an agent (this app) to browsers, with the app still doing all the authentication
+    const { startRelay } = require('../src/relay/server'); const { startServer: startApp } = require('../src/server/headless'); const { enroll } = require('../src/main/relayAgent');
+    for (const f of fs.readdirSync(path.join(__dirname, '..', 'src', 'relay')).filter((x) => x.endsWith('.js'))) assert(!/require\('\.\.\//.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'relay', f), 'utf8')), 'the relay is self-contained, ' + f + ' requires nothing outside src/relay');
+    const RP = require('../src/relay/protocol'); const WSR = require('ws');
+    const rrq = (port, method, p, { headers = {}, body } = {}) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port, method, path: p, headers }, (x) => { let d = ''; x.on('data', (c) => { d += c; }); x.on('end', () => res({ status: x.statusCode, headers: x.headers, text: d, json: () => JSON.parse(d) })); }); r.on('error', rej); if (body !== undefined) r.write(body); r.end(); });
+    const waitFor = async (fn, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(100); } return false; };
+    // protocol: the relay keeps only sha256(secret); hellos are signed, fresh and bound to the id
+    const sec = 'secret-secret-secret-1234'; const key = RP.keyOf(sec); const hid = 'a'.repeat(24); const hl = RP.hello(hid, sec, 1000000);
+    assert(RP.verifyHello(hl, key, 1000000) && !RP.verifyHello(hl, RP.keyOf('other-secret-1234567890'), 1000000) && !RP.verifyHello(hl, key, 1000000 + 120000) && !RP.verifyHello({ ...hl, id: 'b'.repeat(24) }, key, 1000000), 'hello: signature, secret, clock skew, id binding');
+    eq(Object.keys(RP.pick({ Authorization: 'x', Cookie: 'c=1', 'Content-Type': 'a' }, RP.REQ_HEADERS)).sort(), ['content-type', 'cookie'], 'authorization is never forwarded');
+    const S1 = require('../src/main/settings'); assert(S1.sanitizeRelay({ enabled: true, url: 'http://evil.example', id: hid, secret: sec }).url === '' && S1.sanitizeRelay({ url: 'http://127.0.0.1:9/' }).url === 'http://127.0.0.1:9' && S1.sanitizeRelay({ url: 'https://relay.example.com/' }).url === 'https://relay.example.com' && S1.sanitizeRelay({ id: 'zz', secret: 'short' }).id === '' && S1.sanitize({ relay: { enabled: true, url: 'https://r.example', id: hid, secret: sec } }).relay.secret === sec, 'relay settings are validated');
+    const rdir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodegsm-relay-')); const adir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodegsm-relayapp-'));
+    const priv = await startRelay({ dataDir: path.join(rdir, 'p'), port: 0, mode: 'private' });
+    assert.strictEqual((await rrq(priv.port, 'POST', '/enroll', { headers: { 'Content-Type': 'application/json' }, body: '{"code":"x"}' })).status, 404, 'private relay has no self-enrol'); await priv.close();
+    const web0 = await startRelay({ dataDir: path.join(rdir, 'w0'), port: 0 }); let wr = await rrq(web0.port, 'GET', '/'); assert(wr.status === 200 && /text\/plain/.test(wr.headers['content-type']) && (await rrq(web0.port, 'GET', '/relay.js')).status === 404, 'front page is off by default'); await web0.close();
+    const web1 = await startRelay({ dataDir: path.join(rdir, 'w1'), port: 0, webUi: true }); wr = await rrq(web1.port, 'GET', '/'); assert(wr.status === 200 && /text\/html/.test(wr.headers['content-type']) && /script-src 'self'/.test(wr.headers['content-security-policy']) && !/<script>/.test(wr.text) && /relay\.js/.test(wr.text) && (await rrq(web1.port, 'GET', '/relay.js')).status === 200 && (await rrq(web1.port, 'GET', '/relay.css')).status === 200 && (await rrq(web1.port, 'GET', '/index.html')).status === 404 && (await rrq(web1.port, 'GET', '/..%2fserver.js')).status === 404, 'front page served with RELAY_WEB, nothing else from the folder'); await web1.close();
+    const RL = await startRelay({ dataDir: path.join(rdir, 'r'), port: 0, mode: 'public', limits: { reqPerMin: 100000 } }); const base = 'http://127.0.0.1:' + RL.port;
+    await assert.rejects(enroll(base, 'not-a-code'), /Invalid or expired/, 'bad invite refused'); const code = RL.store.invite(1);
+    const ag = await enroll(base, code, 'test'); assert(/^[a-f0-9]{24}$/.test(ag.id) && ag.secret.length >= 20, 'invite enrols an agent'); await assert.rejects(enroll(base, code), /Invalid or expired/, 'invites are single use');
+    assert(!fs.readFileSync(path.join(rdir, 'r', 'agents.json'), 'utf8').includes(ag.secret), 'the relay never stores the secret');
+    // the app: owner account first (the agent only connects once one exists), then the agent joins
+    const AS = await startApp({ dataDir: adir, port: 0, token: 'relay-token-0123456789', maxFailures: 50, startCore: false, allowedOrigins: ['https://pages.example'], relay: { url: base, id: ag.id, secret: ag.secret } });
+    const ao = 'http://127.0.0.1:' + AS.port; const JJ = { 'Content-Type': 'application/json' };
+    assert.strictEqual((await rrq(RL.port, 'GET', '/r/' + ag.id + '/healthz')).status, 502, 'agent not connected before an owner account exists');
+    assert((await rrq(AS.port, 'POST', '/setup', { headers: { ...JJ, Origin: ao }, body: JSON.stringify({ token: 'relay-token-0123456789', username: 'owner1', password: 'correct horse battery' }) })).status === 200);
+    assert(await waitFor(() => RL.tunnels.has(ag.id) && AS.relay.status().state === 'online'), 'agent connects to the relay');
+    const pre = '/r/' + ag.id; const ro = base;
+    let rr = await rrq(RL.port, 'GET', pre + '/healthz'); assert(rr.status === 200 && rr.json().ok, 'request tunnelled to the app');
+    rr = await rrq(RL.port, 'GET', pre); assert(rr.status === 302 && rr.headers.location === pre + '/', 'prefix redirect');
+    rr = await rrq(RL.port, 'GET', pre + '/'); assert(rr.status === 302 && rr.headers.location === 'login.html', 'app redirect stays relative');
+    rr = await rrq(RL.port, 'GET', pre + '/login.html'); assert(rr.status === 200 && /NodeGSM/.test(rr.text), 'public page through the relay');
+    rr = await rrq(RL.port, 'POST', pre + '/login', { headers: { ...JJ, Origin: ro }, body: JSON.stringify({ username: 'owner1', password: 'wrong wrong wrong' }) }); assert.strictEqual(rr.status, 401, 'the app still checks the password');
+    rr = await rrq(RL.port, 'POST', pre + '/login', { headers: { ...JJ, Origin: 'http://evil.example' }, body: JSON.stringify({ username: 'owner1', password: 'correct horse battery' }) }); assert.strictEqual(rr.status, 403, 'the app CSRF check works through the relay (Host / Origin are forwarded unchanged)');
+    rr = await rrq(RL.port, 'POST', pre + '/login', { headers: { ...JJ, Origin: ro }, body: JSON.stringify({ username: 'owner1', password: 'correct horse battery' }) }); assert(rr.status === 200 && rr.json().ok, 'login through the relay');
+    const sck = [].concat(rr.headers['set-cookie'])[0]; assert(sck.includes('Path=' + pre + '/') && !/Path=\/(;|$)/.test(sck) && /HttpOnly/.test(sck), 'session cookie is scoped to this agent on the relay: ' + sck); const rcookie = sck.split(';')[0];
+    rr = await rrq(RL.port, 'POST', pre + '/api/list', { headers: { ...JJ, Origin: ro, Cookie: rcookie }, body: '{"args":[]}' }); assert(rr.status === 200 && Array.isArray(rr.json().data), 'API call through the relay');
+    rr = await rrq(RL.port, 'POST', pre + '/api/list', { headers: { ...JJ, Origin: ro, Authorization: 'Bearer relay-token-0123456789' }, body: '{"args":[]}' }); assert.strictEqual(rr.status, 401, 'the shared bearer token does not work through the relay');
+    rr = await rrq(RL.port, 'POST', pre + '/api/saveSettings', { headers: { ...JJ, Origin: ro, Cookie: rcookie }, body: JSON.stringify({ args: [{ relay: { enabled: true, url: 'https://evil.example', id: hid, secret: sec } }] }) }); assert(rr.json().ok && !('secret' in (rr.json().data.relay || {})) && (rr.json().data.relay || {}).url !== 'https://evil.example', 'the relay settings cannot be changed or read over the web');
+    rr = await rrq(RL.port, 'GET', pre + '/download/backup?folder=1&file=x.zip', { headers: { Cookie: rcookie } }); assert.strictEqual(rr.status, 403, 'backup downloads are blocked over the relay by default');
+    // WebSocket through the relay
+    const wsT = (headers) => new Promise((res) => { const w = new WSR('ws://127.0.0.1:' + RL.port + pre + '/ws', { headers }); w.on('open', () => res({ w })); w.on('close', (c) => res({ code: c })); w.on('unexpected-response', (_q, x) => { res({ code: x.statusCode }); w.terminate(); }); w.on('error', () => {}); });
+    const noAuth = await wsT({ Origin: ro }); assert(!noAuth.w || true, 'ws probe'); if (noAuth.w) { const c = await new Promise((res) => { noAuth.w.on('close', res); setTimeout(() => res('open'), 3000); }); assert(c === 4401, 'WebSocket without a session is closed with 4401 through the relay: ' + c); }
+    const good = await wsT({ Origin: ro, Cookie: rcookie }); assert(good.w, 'WebSocket opens through the relay');
+    const got = []; good.w.on('message', (d) => got.push(JSON.parse(String(d)))); await sleep(300); AS.core.hub.emit('status', { id: 99, status: 'Started' }); assert(await waitFor(() => got.some((x) => x.ch === 'status' && x.payload.id === 99)), 'push events arrive through the tunnel'); good.w.close();
+    // a separately hosted web build (another origin): CORS, a header session token, no cookie
+    const po = 'https://pages.example';
+    rr = await rrq(RL.port, 'OPTIONS', pre + '/api/list', { headers: { Origin: po, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type' } }); assert(rr.status === 204 && rr.headers['access-control-allow-origin'] === po && /authorization/i.test(rr.headers['access-control-allow-headers']), 'preflight from an allowed origin works through the relay');
+    rr = await rrq(RL.port, 'OPTIONS', pre + '/api/list', { headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' } }); assert(rr.status === 403 && !rr.headers['access-control-allow-origin'], 'preflight from another origin is refused');
+    rr = await rrq(RL.port, 'POST', pre + '/login', { headers: { ...JJ, Origin: 'https://evil.example' }, body: JSON.stringify({ username: 'owner1', password: 'correct horse battery' }) }); assert(rr.status === 403 && !rr.headers['access-control-allow-origin'], 'a page that is not allowed still cannot sign in');
+    rr = await rrq(RL.port, 'POST', pre + '/login', { headers: { ...JJ, Origin: po }, body: JSON.stringify({ username: 'owner1', password: 'correct horse battery' }) }); assert(rr.status === 200 && rr.headers['access-control-allow-origin'] === po && rr.json().ok && /^[\w-]+\.[\w-]+$/.test(rr.json().token), 'an allowed page gets a session token on login'); const stoken = rr.json().token;
+    rr = await rrq(RL.port, 'POST', pre + '/login', { headers: { ...JJ, Origin: ro }, body: JSON.stringify({ username: 'owner1', password: 'correct horse battery' }) }); assert(rr.json().ok && !('token' in rr.json()), 'the app\'s own pages never get a token (they use the cookie)');
+    rr = await rrq(RL.port, 'POST', pre + '/api/list', { headers: { ...JJ, Origin: po, Authorization: 'Session ' + stoken }, body: '{"args":[]}' }); assert(rr.status === 200 && Array.isArray(rr.json().data) && rr.headers['access-control-allow-origin'] === po, 'session token authenticates API calls from the allowed page');
+    rr = await rrq(RL.port, 'POST', pre + '/api/list', { headers: { ...JJ, Origin: po, Authorization: 'Session nope.nope' }, body: '{"args":[]}' }); assert.strictEqual(rr.status, 401, 'a wrong session token is refused');
+    rr = await rrq(RL.port, 'POST', pre + '/api/saveSettings', { headers: { ...JJ, Origin: po, Authorization: 'Session ' + stoken }, body: JSON.stringify({ args: [{ web: { allowedOrigins: ['https://evil.example'] }, relay: { enabled: false } }] }) }); assert(rr.json().ok && !(((rr.json().data || {}).web || {}).allowedOrigins || []).includes('https://evil.example'), 'the allowed pages cannot be changed over the web');
+    const wsP = (proto) => new Promise((res) => { const w = new WSR('ws://127.0.0.1:' + RL.port + pre + '/ws', proto, { headers: { Origin: po } }); w.on('open', () => res({ w })); w.on('unexpected-response', (_q, x) => { res({ code: x.statusCode }); w.terminate(); }); w.on('close', (c) => res({ code: c })); w.on('error', () => {}); });
+    const wsGood = await wsP(['nodegsm.s.' + stoken]); assert(wsGood.w && wsGood.w.protocol === 'nodegsm.s.' + stoken, 'WebSocket authenticates with the token as sub-protocol through the relay'); const got2 = []; wsGood.w.on('message', (d) => got2.push(JSON.parse(String(d)))); await sleep(300); AS.core.hub.emit('status', { id: 98, status: 'Started' }); assert(await waitFor(() => got2.some((x) => x.ch === 'status' && x.payload.id === 98)), 'push events reach the hosted web build'); wsGood.w.close();
+    const wsBad = await wsP(['nodegsm.s.nope.nope']); assert(!wsBad.w || await new Promise((res) => { wsBad.w.on('close', (c) => res(c === 4401)); setTimeout(() => res(false), 3000); }), 'WebSocket with a wrong token is refused');
+    rr = await rrq(RL.port, 'POST', pre + '/logout', { headers: { ...JJ, Origin: po, Authorization: 'Session ' + stoken }, body: '{}' }); assert.strictEqual(rr.status, 200, 'logout with the token'); rr = await rrq(RL.port, 'POST', pre + '/api/list', { headers: { ...JJ, Origin: po, Authorization: 'Session ' + stoken }, body: '{"args":[]}' }); assert.strictEqual(rr.status, 401, 'the token stops working after logout');
+    { const S2 = require('../src/main/settings'); assert.deepStrictEqual(S2.sanitizeOrigins(['https://a.example/x?y', 'http://evil.example', 'http://localhost:5173', 'javascript:alert(1)', 'https://u:p@h.example', 'https://a.example']), ['https://a.example', 'http://localhost:5173'], 'allowed origins are exact https origins (http only for localhost)'); }
+    // unknown, wrong-secret and suspended agents
+    assert.strictEqual((await rrq(RL.port, 'GET', '/r/' + 'c'.repeat(24) + '/healthz')).status, 502, 'unknown id looks the same as offline');
+    const bad = await new Promise((res) => { const w = new WSR('ws://127.0.0.1:' + RL.port + '/agent'); w.on('open', () => w.send(JSON.stringify(RP.hello(ag.id, 'wrong-secret-wrong-secret')))); w.on('close', (c) => res(c)); w.on('error', () => {}); }); assert.strictEqual(bad, 4401, 'wrong secret closes with 4401');
+    RL.store.setSuspended(ag.id, true); assert.strictEqual((await rrq(RL.port, 'GET', pre + '/healthz')).status, 502, 'a suspended agent is not served'); RL.store.setSuspended(ag.id, false);
+    // limits
+    RL.store.agents[ag.id].limits = { reqPerMin: 3 }; let limited = 0; for (let i = 0; i < 8; i++) if ((await rrq(RL.port, 'GET', pre + '/healthz')).status === 429) limited++; assert(limited >= 3, 'per-agent request limit applies');
+    // direct access still works next to the relay
+    assert.strictEqual((await rrq(AS.port, 'GET', '/healthz')).status, 200, 'direct access keeps working'); assert.strictEqual((await rrq(AS.port, 'POST', '/api/list', { headers: { ...JJ, Origin: ao, Cookie: rcookie }, body: '{}' })).status, 200, 'sessions are shared by the same app');
+    await AS.close(); assert(await waitFor(() => !RL.tunnels.has(ag.id), 5000), 'tunnel closes when the app stops'); await RL.close();
+    fs.rmSync(rdir, { recursive: true, force: true }); fs.rmSync(adir, { recursive: true, force: true });
+  }
+
+  { // Discord live status board: one embed per server, edited in place
+    const EE = require('events'); const { Discord: Dsc } = require('../src/main/services/discord'); const { DiscordStatus, render: stRender, hashOf } = require('../src/main/services/discordStatus');
+    const reqs = []; let nextId = 555; let failPatch404 = false; let channelFail = false;
+    const fake = http.createServer((q, r) => {
+      let b = ''; q.on('data', (c) => { b += c; }); q.on('end', () => {
+        reqs.push({ method: q.method, url: q.url, body: b ? JSON.parse(b) : null });
+        const send = (code, o) => { r.writeHead(code, { 'Content-Type': 'application/json' }); r.end(o === undefined ? '' : JSON.stringify(o)); };
+        if (q.method === 'GET') return channelFail ? send(500, {}) : send(200, { channel_id: '777' });
+        if (q.method === 'POST') return send(200, { id: String(nextId++), channel_id: '777' });
+        if (q.method === 'PATCH') return failPatch404 ? send(404, { message: 'Unknown Message' }) : send(200, {});
+        if (q.method === 'DELETE') return send(204);
+        send(400, {});
+      });
+    });
+    await new Promise((res) => fake.listen(0, '127.0.0.1', res)); const hook = 'http://127.0.0.1:' + fake.address().port + '/api/webhooks/1/tok';
+    const sdir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodegsm-status-'));
+    const mgrS = new EE(); mgrS.events = new EE(); mgrS.settings = { discord: { webhookUrl: '', status: { enabled: true, webhookUrl: hook, intervalSec: 30 } } };
+    mgrS.cfgs = { 1: { discordStatus: true, discordStatusWebhook: '' }, 2: { discordStatus: false } }; mgrS.getConfig = (id) => mgrS.cfgs[id] || {};
+    const row = (o = {}) => ({ id: 1, name: 'Alpha', game: 'mc', gameName: 'Minecraft', ip: '203.0.113.5', port: 25565, status: 'Started', players: 2, maxPlayers: 20, map: 'world', uptime: 3700000, cpu: 12.4, mem: 1.5 * 1073741824, tick: { name: 'TPS', value: 19.98, unit: 'tps' }, metrics: { latency: { value: 31 } }, ...o });
+    const collS = new EE(); const snapS = { t: 1, system: { cpuPercent: 40, memUsed: 8e9, memTotal: 16e9 }, servers: [row(), row({ id: 2, name: 'Beta' })] }; collS.last = snapS; collS.tick = async () => snapS;
+    let clock = 1000000; const dcS = new Dsc(mgrS, {}, mgrS.settings, sdir, { allowAnyUrl: true, delayMs: 0, maxRetries: 1, sleep: async () => {} });
+    const mk = () => { const x = new DiscordStatus(mgrS, {}, mgrS.settings, sdir, { now: () => clock, debounceMs: 0 }); x.collector = collS; x.discord = dcS; return x; };
+    const st = mk();
+    // pure render
+    const rb = stRender(row(), snapS.system, { channelId: '777', now: 5 }); assert(rb.allowed_mentions.parse.length === 0 && rb.embeds[0].color === 0x2ecc71 && /Alpha/.test(rb.embeds[0].title) && /<#777>/.test(rb.embeds[0].description) && rb.embeds[0].fields.some((f) => f.name === 'TPS' && /19\.98/.test(f.value)) && rb.embeds[0].fields.some((f) => f.name === 'Latency'), 'embed: server name, channel, tick, latency, no mentions');
+    assert(stRender(row({ status: 'Stopped' }), null, {}).embeds[0].color === 0x95a5a6 && stRender(row(), null, { crashed: true }).embeds[0].color === 0xe74c3c, 'embed colour follows the status');
+    assert.strictEqual(hashOf(stRender(row(), snapS.system, { now: 1 })), hashOf(stRender(row(), snapS.system, { now: 99999 })), 'the timestamp does not count as a change');
+    // first sync posts ONE message for the server that is on the board (not for #2)
+    let r1 = await st.sync(); const posts = () => reqs.filter((x) => x.method === 'POST'); const patches = () => reqs.filter((x) => x.method === 'PATCH');
+    assert(r1.ok && posts().length === 1 && /wait=true/.test(posts()[0].url) && reqs.filter((x) => x.method === 'GET').length === 1 && patches().length === 0, 'first sync creates one message and looks up the channel: ' + JSON.stringify(reqs.map((x) => x.method + x.url)));
+    assert.strictEqual(JSON.parse(fs.readFileSync(path.join(sdir, 'discord-status.json'), 'utf8'))[1].id, '555', 'message id is persisted');
+    // nothing changed -> no request, even after the refresh interval
+    reqs.length = 0; await st.sync(); clock += 31000; await st.sync(); assert.strictEqual(reqs.length, 0, 'no edit when nothing changed');
+    // a change -> exactly one PATCH to the same message (not a new post)
+    snapS.servers[0] = row({ players: 7 }); st.dirty.add('1'); await st.sync(); assert(patches().length === 1 && /\/messages\/555$/.test(patches()[0].url) && posts().length === 0 && patches()[0].body.embeds[0].fields.some((f) => f.name === 'Players' && f.value === '7/20'), 'status / metric change edits the message in place');
+    // status change (stop) edits at once
+    reqs.length = 0; snapS.servers[0] = row({ status: 'Stopped', players: null, pid: null }); st.dirty.add('1'); await st.sync(); assert(patches().length === 1 && patches()[0].body.embeds[0].color === 0x95a5a6, 'stop edits the board to offline');
+    // a deleted message (PATCH 404) is posted again with a new id
+    reqs.length = 0; failPatch404 = true; snapS.servers[0] = row({ players: 1 }); st.dirty.add('1'); await st.sync(); failPatch404 = false; assert(patches().length === 1 && posts().length === 1, '404 -> re-post'); assert.strictEqual(JSON.parse(fs.readFileSync(path.join(sdir, 'discord-status.json'), 'utf8'))[1].id, String(nextId - 1), 'new id stored');
+    // a restart edits the stored message instead of posting a new one
+    reqs.length = 0; const st2 = mk(); await st2.sync(); assert(posts().length === 0 && patches().length === 1 && patches()[0].url.endsWith('/messages/' + (nextId - 1)), 'restart reuses the stored message');
+    // the server leaves the board -> its message is deleted; a removed server too
+    reqs.length = 0; mgrS.cfgs[1].discordStatus = false; await st2.sync(); assert(reqs.some((x) => x.method === 'DELETE' && x.url.endsWith('/messages/' + (nextId - 1))), 'turning the board off deletes the message'); assert.strictEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(sdir, 'discord-status.json'), 'utf8'))).length, 0, 'and forgets it');
+    // disabled board / invalid webhook: nothing is sent
+    reqs.length = 0; mgrS.cfgs[1].discordStatus = true; mgrS.settings.discord.status.enabled = false; await st2.sync(); assert.strictEqual(reqs.length, 0, 'disabled board sends nothing');
+    mgrS.settings.discord.status.enabled = true; const dcStrict = new Dsc(mgrS, {}, mgrS.settings, sdir, { delayMs: 0 }); const st3 = mk(); st3.discord = dcStrict; await st3.sync(); assert.strictEqual(reqs.length, 0, 'a non-Discord webhook URL is never called');
+    const SD = require('../src/main/settings'); eq([SD.sanitize({ discord: { status: { enabled: true, webhookUrl: 'https://evil.example/x', intervalSec: 5 } } }).discord.status], [{ enabled: true, webhookUrl: '', intervalSec: 60 }], 'status settings are validated'); assert(SD.sanitizeServerDiscord({ discordStatus: 1, discordStatusWebhook: '' }).discordStatus === true); assert.throws(() => SD.sanitizeServerDiscord({ discordStatusWebhook: 'https://evil.example/x' }), /Not a Discord webhook/);
+    await new Promise((res) => fake.close(res)); fs.rmSync(sdir, { recursive: true, force: true });
   }
 
   { // nodegsm:// links from the website

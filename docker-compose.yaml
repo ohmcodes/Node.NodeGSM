@@ -1,4 +1,4 @@
-# Copy to docker-compose.yml and adjust. Start: docker compose up -d --build
+# Adjust and start: docker compose up -d --build
 # The first start prints the access token in the log (docker compose logs nodegsm). Open the page and create the owner account:
 # the setup form asks for that token once. For a public site also set NODEGSM_REQUIRE_2FA=1 behind an HTTPS proxy.
 services:
@@ -11,6 +11,10 @@ services:
       # NODEGSM_TOKEN: "change-me-to-a-long-random-string"
       NODEGSM_HTTPS: "1"            # you terminate TLS in a reverse proxy -> Secure cookies
       NODEGSM_TRUST_PROXY: "1"      # use X-Forwarded-For for the login rate limit (only behind your own proxy)
+      # Join your relay instead of opening a port (docs/GUIDE-relay.md):
+      # NODEGSM_RELAY_URL: "https://relay.example.com"
+      # NODEGSM_RELAY_ID: "..."
+      # NODEGSM_RELAY_SECRET: "..."
     volumes:
       - nodegsm-data:/data
     ports:

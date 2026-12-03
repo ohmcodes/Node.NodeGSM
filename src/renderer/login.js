@@ -26,13 +26,13 @@
   }
 
   async function post(url, body) {
-    var r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    var r = await window.ngsmRemote.fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     var j = {}; try { j = await r.json(); } catch (x) { /* not json */ }
     return { r: r, j: j };
   }
 
   function done(res) {
-    if (res.r.ok && res.j.ok) { location.href = res.j.limited ? '/account.html' : '/'; return true; }
+    if (res.r.ok && res.j.ok) { if (res.j.token) window.ngsmRemote.setToken(res.j.token); location.href = res.j.limited ? 'account.html' : './'; return true; }
     msg.textContent = res.j.error || ('Sign-in failed (HTTP ' + res.r.status + ')');
     if (mode === 'code' && /expired/i.test(msg.textContent)) show('login');
     return false;
@@ -41,13 +41,13 @@
   async function passkeyLogin() {
     msg.textContent = ''; $('loginPasskey').disabled = true;
     try {
-      var o = await post('/login', { challenge: challenge, passkeyOptions: true });
+      var o = await post('login', { challenge: challenge, passkeyOptions: true });
       if (!o.j.ok) { msg.textContent = o.j.error || 'Passkeys are not available here.'; return; }
       var opt = o.j.options; opt.challenge = u2b(opt.challenge);
       opt.allowCredentials = (opt.allowCredentials || []).map(function (c) { return { type: c.type, id: u2b(c.id) }; });
       var cred = await navigator.credentials.get({ publicKey: opt });
       var a = cred.response;
-      done(await post('/login', { challenge: challenge, passkey: { id: b2u(cred.rawId), clientDataJSON: b2u(a.clientDataJSON), authenticatorData: b2u(a.authenticatorData), signature: b2u(a.signature) } }));
+      done(await post('login', { challenge: challenge, passkey: { id: b2u(cred.rawId), clientDataJSON: b2u(a.clientDataJSON), authenticatorData: b2u(a.authenticatorData), signature: b2u(a.signature) } }));
     } catch (x) {
       msg.textContent = x && x.name === 'NotAllowedError' ? 'The passkey was cancelled or timed out. Try again.' : 'The passkey could not be used: ' + (x && x.message ? x.message : 'unknown error');
     } finally { $('loginPasskey').disabled = false; }
@@ -59,9 +59,9 @@
     msg.textContent = ''; btn.disabled = true;
     try {
       var res;
-      if (mode === 'setup') res = await post('/setup', { token: $('loginToken').value, username: $('loginUser').value, password: $('loginPass').value });
-      else if (mode === 'code') res = await post('/login', { challenge: challenge, code: $('loginCode').value });
-      else res = await post('/login', { username: $('loginUser').value, password: $('loginPass').value });
+      if (mode === 'setup') res = await post('setup', { token: $('loginToken').value, username: $('loginUser').value, password: $('loginPass').value });
+      else if (mode === 'code') res = await post('login', { challenge: challenge, code: $('loginCode').value });
+      else res = await post('login', { username: $('loginUser').value, password: $('loginPass').value });
       if (res.j.need2fa) {
         challenge = res.j.challenge; methods = res.j.methods || { totp: true, passkey: false, recovery: true }; $('loginCode').value = ''; show('code'); btn.disabled = false;
         if (methods.passkey && canPasskey && !(methods.totp || methods.recovery)) passkeyLogin();   // only a passkey: ask for it right away
@@ -73,5 +73,5 @@
     if (mode === 'code') { $('loginCode').select(); } else { $('loginPass').value = ''; }
   });
 
-  fetch('/auth/status', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { show(j && j.setup ? 'setup' : 'login'); }).catch(function () { show('login'); });
+  window.ngsmRemote.fetch('auth/status').then(function (r) { return r.json(); }).then(function (j) { show(j && j.setup ? 'setup' : 'login'); }).catch(function () { show('login'); });
 })();

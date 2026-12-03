@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161c">
+<title>NodeGSM relay</title>
+<link rel="stylesheet" href="relay.css">
+</head>
+<body>
+<main>
+  <h1>Node<b>GSM</b> relay</h1>
+  <p class="muted">Open the NodeGSM that is connected to this relay. Sign-in, two-factor and permissions are handled by that NodeGSM, not by the relay.</p>
+  <ul id="list"></ul>
+  <form id="open" autocomplete="off">
+    <h2>Open a NodeGSM</h2>
+    <label>Agent id <input id="id" placeholder="shown in NodeGSM Settings > Relay" autocapitalize="off" spellcheck="false" required></label>
+    <label>Name (optional) <input id="name" placeholder="Home PC" maxlength="40"></label>
+    <label class="check"><input type="checkbox" id="remember" checked> Remember on this device</label>
+    <p id="err" class="err" role="alert"></p>
+    <button class="primary" type="submit">Open</button>
+  </form>
+  <p class="muted small">Saved ids stay in this browser only.</p>
+</main>
+<script src="relay.js"></script>
+</body>
+</html>

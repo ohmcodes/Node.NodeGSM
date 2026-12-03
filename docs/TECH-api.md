@@ -98,6 +98,8 @@ Every function of the app backend is one entry of the table returned by `buildAp
 | `discordTest` | `kind, template?` | `{ ok, status, error? }` | Sends a test message to the **saved** global webhook (`kind` `"plain"` or an event key renders that template) |
 | `discordPreview` | `template, sampleVars, event` | embed JSON | Rendered webhook body for the live preview; sends nothing |
 | `discordBotStatus` | - | `{ state, user, error, guilds, registered }` | `state`: `off`, `connecting`, `online`, `error` |
+| `discordStatusInfo` | - | `{ enabled, boards: [{ id, channel }], error }` | live status board: servers that currently have a board message and their channel id |
+| `discordStatusRefresh` | - | `{ ok, updated, error, enabled, boards }` | owner only; creates or edits every board message now |
 | `discordBotRestart` | - | status | Disconnects and reconnects (re-registers commands) |
 | `discordBotTest` | `candidate?` | `{ ok, error? }` | Token **format** check only (no network); without an argument checks the saved token |
 | `discordBotCommands` | - | command JSON[] | The slash-command definitions in Discord's API shape (for the preview list) |
@@ -162,6 +164,7 @@ The headless server ([`src/server/headless.js`](../src/server/headless.js), `npm
 | `GET /`, `/index.html` and the other renderer files, `/assets/*` | cookie or bearer (except the login page, `styles.css`, `theme-boot.js`, the logo) | Static files with strict path confinement; unauthenticated `/` redirects to `/login.html` |
 
 - **Credentials:** the browser uses the `nodegsm_session` cookie (`HttpOnly; SameSite=Strict; Path=/`, `Secure` when `--https` or `X-Forwarded-Proto: https`). Scripts can send `Authorization: Bearer <token>` instead (no Origin header needed, no cookie).
+- **Cross-site clients (hosted web build):** a page whose exact origin is in `web.allowedOrigins` gets CORS headers (`Access-Control-Allow-Origin` = that origin, `Vary: Origin`, preflight `OPTIONS` -> 204; other origins -> 403). `POST /login` and `/setup` then also return `token`; send it as `Authorization: Session <token>` (HTTP, no CSRF check, no cookie) or as WebSocket sub-protocol `nodegsm.s.<token>`. `POST /logout` accepts the same header.
 - **CSRF:** for cookie (and no-auth) requests the `Origin` header must be present and equal to `Host`; otherwise 403. JSON content type only; there is no CORS (no `Access-Control-*` headers).
 - **Not available in web mode** (they throw an error, the UI hides them): `pickFolder`, `openFolder`, `backupOpenFolder`, `backupDownload` (use the HTTP download above), `pluginsInstallZip`, `pluginsInstallFolder`, `pluginsFolder`, `openExternal` (the browser opens links itself), `relaunch`, `dataLocation*` (a service is configured with `--data` / `NODEGSM_DATA`).
 - **Example:** `curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"args":["1"]}' http://127.0.0.1:8730/api/start`
@@ -202,3 +205,16 @@ Served by `WebAccess.api(actor)` (`src/server/webAccess.js`), on `POST /api/<nam
 | `webTokenRegenerate` | - | owner | writes a new `<data>/web-token` (refused when the token comes from `NODEGSM_TOKEN`) |
 
 Channels not listed for viewers answer `403 { ok: false, error: "Your account is read-only (viewer)." }`; owner-only ones (`relaunch`, `eventLogClear`, `discordTest`, `discordBotTest`, `discordBotRestart`, plugin install / reload, catalogue install / refresh, data location) answer 403 to admins.
+
+## Relay tunnel protocol
+Defined in `src/relay/protocol.js`. The agent opens `wss://<relay>/agent` and sends JSON text frames (bodies base64).
+
+| Frame | Direction | Fields |
+|---|---|---|
+| `hello` | agent -> relay | `id, ts, nonce, sig` where `sig = HMAC-SHA256(sha256(secret), id:ts:nonce)`; `ts` within 60 s, nonce used once. Bad auth closes with 4401, a second connection for the same id closes the old one with 4409 |
+| `ok` | relay -> agent | `id` (the tunnel is up) |
+| `req` / `res` / `err` | relay -> agent / back | `rid, method, path, headers, body` / `rid, status, headers, body` / `rid, status, message` (60 s timeout; body caps 4 MiB request, 16 MiB response) |
+| `wsopen`, `wsopened`, `wsfail` | both | `sid, path, headers` / `sid` / `sid, status`; a refused app socket closes the browser socket with 4401 (401) or 4403 (403) |
+| `wsmsg`, `wsclose` | both | `sid, data, bin` / `sid, code` |
+
+Client side: `GET|POST https://<relay>/r/<id>/<path>` (a bare `/r/<id>` redirects to `/r/<id>/`). Only an allow-list of headers crosses the tunnel (never `Authorization`); `Host` and `Origin` are forwarded unchanged; `X-Forwarded-For` / `-Proto` are set by the relay. The relay rewrites `Set-Cookie ... Path=/` to `Path=/r/<id>/`. Relay-only endpoints: `GET /healthz`, `POST /enroll {code, name}` -> `{ ok, id, secret }` (public mode only). Unknown, offline and suspended agents all answer 502.

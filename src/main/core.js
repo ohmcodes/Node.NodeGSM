@@ -10,6 +10,7 @@ const { buildApi } = require('./api');
 const { EventLog } = require('./services/eventLog');
 const { Discord } = require('./services/discord');
 const { DiscordBot } = require('./services/discordBot');
+const { DiscordStatus } = require('./services/discordStatus');
 const { BackupService } = require('./services/backup');
 const { Cluster } = require('./services/cluster');
 const { AutoClear } = require('./services/autoClear');
@@ -63,12 +64,14 @@ function createCore({ dataDir, mode = 'desktop' }) {
   collector.on('metrics', (m) => hub.emit('metrics', m));
 
   // Services subscribe to mgr.events (see services/*.js)
-  const instances = [EventLog, Discord, DiscordBot, BackupService, Cluster, AutoClear, Consoles].map((S) => new S(mgr, plugins, mgr.settings, dataDir));
+  const instances = [EventLog, Discord, DiscordBot, DiscordStatus, BackupService, Cluster, AutoClear, Consoles].map((S) => new S(mgr, plugins, mgr.settings, dataDir));
   const [eventLog, discord] = instances;
   const cluster = instances.find((x) => x instanceof Cluster);
   const autoClear = instances.find((x) => x instanceof AutoClear);
   const consoles = instances.find((x) => x instanceof Consoles);
   const discordBot = instances.find((x) => x instanceof DiscordBot);
+  const discordStatus = instances.find((x) => x instanceof DiscordStatus);
+  discordStatus.collector = collector; discordStatus.discord = discord;   // live status board: metrics in, the Discord queue out
   discordBot.collector = collector;
   discordBot.onStatus = (st) => hub.emit('discordBot', st);
   cluster.onProgress = (p) => hub.emit('cluster:progress', p);
@@ -77,10 +80,10 @@ function createCore({ dataDir, mode = 'desktop' }) {
 
   let started = false; let stopped = false;
   return {
-    dataDir, mode, mgr, collector, hub, catalogue, services: instances, eventLog, discord, discordBot, cluster, autoClear, consoles, publicGames,
+    dataDir, mode, mgr, collector, hub, catalogue, services: instances, eventLog, discord, discordBot, discordStatus, cluster, autoClear, consoles, publicGames,
     platformInfo: () => platformInfo(mode),
     /** IPC table for this core; extra = transport specific ctx (shell, dialog, app, nativeTheme, getWin, currentBg, beforeRelaunch). */
-    buildApi: (extra = {}) => buildApi({ mgr, collector, publicGames, catalogue, eventLog, discord, discordBot, cluster, autoClear, consoles, platformInfo: () => platformInfo(mode), emit: (ch, p) => hub.emit(ch, p), ...extra }),
+    buildApi: (extra = {}) => buildApi({ mgr, collector, publicGames, catalogue, eventLog, discord, discordBot, discordStatus, cluster, autoClear, consoles, platformInfo: () => platformInfo(mode), emit: (ch, p) => hub.emit(ch, p), ...extra }),
     start() {
       if (started) return; started = true;
       instances.forEach((s) => s.start());

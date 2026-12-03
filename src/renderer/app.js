@@ -164,6 +164,9 @@ function tabAutomation(b, s) {
     <h4>Discord alerts (webhook)</h4>
     ${check('discordAlert', 'Enable Discord alerts', s)}
     <div class="grid" style="margin-top:8px">${field('discordWebhook', 'Webhook URL', s)}${field('discordMessage', 'Custom message', s)}</div>
+    <h4>Discord status board</h4>
+    ${check('discordStatus', 'Show on the live status board (one message that is edited, never re-posted; Discord view > Live status board)', s)}
+    <div class="grid" style="margin-top:8px">${field('discordStatusWebhook', 'Board channel webhook (empty = the global board / alert webhook)', s)}</div>
     <div class="grid" style="margin-top:8px">
       ${check('autoStartAlert', 'Start', s)}${check('autoRestartAlert', 'Auto restart', s)}${check('autoUpdateAlert', 'Auto update', s)}
       ${check('restartCrontabAlert', 'Crontab restart', s)}${check('crashAlert', 'Crash', s)}

@@ -59,7 +59,7 @@ class ServerManager extends EventEmitter {
   saveSettings(patch) {
     patch = { ...patch };
     // nested groups are merged key-wise so a partial patch (e.g. { ui: { leftCollapsed: true } }) keeps the other keys
-    for (const k of ['ui', 'headerStats', 'discord', 'logging']) {
+    for (const k of ['ui', 'headerStats', 'discord', 'logging', 'relay']) {
       if (patch[k] && typeof patch[k] === 'object' && !Array.isArray(patch[k])) patch[k] = { ...this.settings[k], ...patch[k] };
     }
     this.settings = { ...this.settings, ...require('./settings').sanitize(patch) };

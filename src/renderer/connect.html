@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<title>NodeGSM - Connect</title>
+<link rel="icon" type="image/png" href="assets/icon-32.png">
+<script src="theme-boot.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-page" style="display:flex;align-items:center;justify-content:center;min-height:100vh">
+<form id="cnForm" style="width:min(420px,92vw);padding:28px;border:1px solid var(--line);border-radius:12px;background:var(--panel)">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><img src="assets/logo.svg" alt="" width="34" height="34"><h2 style="margin:0">Node<b>GSM</b></h2></div>
+  <p class="muted" style="margin:0 0 16px">Choose what this page should control.</p>
+  <label class="small"><input type="radio" name="cnKind" value="relay" checked> Through a relay</label><br>
+  <label class="small"><input type="radio" name="cnKind" value="direct"> Directly (a NodeGSM server with a forwarded port)</label>
+  <div id="cnRelay" style="margin-top:14px">
+    <label for="cnRelayUrl" class="small">Relay address</label>
+    <input id="cnRelayUrl" type="url" placeholder="https://relay.example.com" autocomplete="off" spellcheck="false" style="width:100%;margin:6px 0 12px">
+    <label for="cnId" class="small">Agent id (shown in NodeGSM &gt; Settings &gt; Relay)</label>
+    <input id="cnId" type="text" placeholder="32 characters" autocomplete="off" spellcheck="false" style="width:100%;margin:6px 0 12px">
+  </div>
+  <div id="cnDirect" style="margin-top:14px" hidden>
+    <label for="cnDirectUrl" class="small">Server address</label>
+    <input id="cnDirectUrl" type="url" placeholder="https://myserver.example.com:8730" autocomplete="off" spellcheck="false" style="width:100%;margin:6px 0 12px">
+  </div>
+  <p class="small muted" style="margin:0 0 12px">The server must list this site's address under <i>Allowed web pages</i> (NodeGSM &gt; Settings &gt; Web access). Sign-in then works as usual: password, authenticator code or passkey.</p>
+  <button id="cnBtn" type="submit" class="primary" style="width:100%">Connect</button>
+  <p id="cnMsg" role="alert" style="color:var(--bad);min-height:1.2em;margin:12px 0 0"></p>
+  <p id="cnSaved" class="small muted" hidden style="margin:8px 0 0">Currently connected to <code id="cnCur"></code>. <a href="#" id="cnForget">Forget</a></p>
+</form>
+<script src="remote.js"></script>
+<script src="connect.js"></script>
+</body>
+</html>

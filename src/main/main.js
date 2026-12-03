@@ -74,10 +74,16 @@ async function applyWeb() {
   if (web) { try { await web.close(); } catch { /* closing */ } web = null; }
   webState = { running: false, url: '', host: w.host, port: w.port, error: '' };
   webAccess.setRequire2fa(w.require2fa); webAccess.sessions.ttlMs = w.sessionHours * 3600 * 1000;
-  if (!w.enabled) return;
-  if (!isLoopbackHost(w.host) && !webAccess.hasAccounts) { webState.error = 'Create an owner account first (Web access > Accounts), then listen on a network address.'; return; }
+  const r = mgr.settings.relay || {};
+  const relay = r.enabled && r.url && r.id && r.secret ? { url: r.url, id: r.id, secret: r.secret } : null;   // outbound relay connection (independent of the web toggle)
+  if (!w.enabled && !relay) return;
+  const blocked = w.enabled && !isLoopbackHost(w.host) && !webAccess.hasAccounts;
+  if (blocked) { webState.error = 'Create an owner account first (Web access > Accounts), then listen on a network address.'; if (!relay) return; }
+  // relay only (or web blocked): the local server listens on this computer only; the relay agent is its only visitor
+  const listen = w.enabled && !blocked ? { host: w.host, port: w.port } : { host: '127.0.0.1', port: w.enabled ? w.port : 0 };
   try {
-    web = await startServer({ core, webAccess, dataDir, host: w.host, port: w.port, https: w.https, trustProxy: w.trustProxy, require2fa: w.require2fa, sessionHours: w.sessionHours, startCore: false });
+    web = await startServer({ core, webAccess, dataDir, host: listen.host, port: listen.port, https: w.https, trustProxy: w.trustProxy, require2fa: w.require2fa, sessionHours: w.sessionHours, allowedOrigins: w.allowedOrigins, startCore: false, relay });
+    if (!w.enabled || blocked) return;
     const shown = w.host === '0.0.0.0' || w.host === '::' ? 'localhost' : w.host;
     webState = { running: true, host: w.host, port: web.port, url: `${w.https ? 'https' : 'http'}://${shown.includes(':') ? `[${shown}]` : shown}:${web.port}`, error: '' };
   } catch (e) { webState.error = e.code === 'EADDRINUSE' ? `Port ${w.port} is already in use.` : e.message; }
@@ -134,7 +140,7 @@ app.whenReady().then(() => {
     beforeRelaunch: () => { quitting = 'done'; },
   });
   for (const [name, fn] of Object.entries(api)) {
-    if (name === 'saveSettings') handle(name, async (p) => { const before = JSON.stringify(mgr.settings.web); const r = fn(p); if (JSON.stringify(mgr.settings.web) !== before) await applyWeb(); return r; });
+    if (name === 'saveSettings') handle(name, async (p) => { const before = JSON.stringify([mgr.settings.web, mgr.settings.relay]); const r = fn(p); if (JSON.stringify([mgr.settings.web, mgr.settings.relay]) !== before) await applyWeb(); return r; });
     else handle(name, fn);
   }
   // account management for the browser access: the desktop window is the local owner (no sign-in needed)
@@ -145,7 +151,9 @@ app.whenReady().then(() => {
   handle('serviceStatus', () => svc.status());
   handle('serviceInstall', (mode) => { const w = mgr.settings.web || {}; return svc.install({ mode, exe: process.execPath, script: path.join(__dirname, '..', 'server', 'headless.js'), dataDir, host: w.host, port: w.port, https: w.https, trustProxy: w.trustProxy, require2fa: w.require2fa }); });
   handle('serviceUninstall', () => svc.uninstall());
-  handle('webServerStatus', () => ({ ...webState, accounts: webAccess.hasAccounts, defaults: { host: '127.0.0.1', port: 8730 } }));
+  handle('webServerStatus', () => ({ ...webState, accounts: webAccess.hasAccounts, defaults: { host: '127.0.0.1', port: 8730 }, relay: web && web.relay ? web.relay.status() : { state: 'off', error: '', url: '' } }));
+  // relay invite code -> id + secret (public relay); desktop only, never exposed to the web API
+  handle('relayEnroll', async (url, code) => { const x = await require('./relayAgent').enroll(String(url || ''), code, 'NodeGSM'); return x; });
 
   createWindow();
   core.start();

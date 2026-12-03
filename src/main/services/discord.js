@@ -222,9 +222,11 @@ class Discord {
 
   // ---------- sending ----------
   /** Queue one webhook POST. Resolves { ok, status, error? }; never rejects. */
-  enqueue(url, body) {
-    if (!(this.opts.allowAnyUrl ? /^https?:\/\//i.test(url) : isDiscordWebhook(url))) return Promise.resolve({ ok: false, status: 0, error: 'Not a Discord webhook URL' });
-    return new Promise((resolve) => { this.queue.push({ url, body, resolve }); this.pump(); });
+  enqueue(url, body, method = 'POST') {
+    // edits / deletes address <webhook>/messages/<id> and ?wait=true asks Discord to return the created message: only the webhook part is validated
+    const base = String(url).replace(/\?[^?]*$/, '').replace(/\/messages\/\d+$/, '');
+    if (!(this.opts.allowAnyUrl ? /^https?:\/\//i.test(url) : isDiscordWebhook(base))) return Promise.resolve({ ok: false, status: 0, error: 'Not a Discord webhook URL' });
+    return new Promise((resolve) => { this.queue.push({ url, body, method, resolve }); this.pump(); });
   }
   async pump() {
     if (this.pumping) return;
@@ -232,16 +234,16 @@ class Discord {
     try {
       while (this.queue.length) {
         const it = this.queue.shift();
-        let r; try { r = await this.deliver(it.url, it.body); } catch (e) { r = { ok: false, status: 0, error: e.message }; }
+        let r; try { r = await this.deliver(it.url, it.body, it.method); } catch (e) { r = { ok: false, status: 0, error: e.message }; }
         it.resolve(r);
         if (this.queue.length) await this.sleep(this.opts.delayMs);
       }
     } finally { this.pumping = false; }
   }
-  async deliver(url, body) {
+  async deliver(url, body, method = 'POST') {
     let last = { ok: false, status: 0, error: 'not sent' };
     for (let attempt = 0; attempt <= this.opts.maxRetries; attempt++) {
-      last = await this.post(url, JSON.stringify(body));
+      last = await this.post(url, body === undefined ? '' : JSON.stringify(body), method);
       if (last.status === 429) { await this.sleep(Math.min(Math.max(last.retryAfter || 1, 0.05), 30) * 1000); continue; }
       if (last.status >= 500 && attempt < this.opts.maxRetries) { await this.sleep(1000 * (attempt + 1)); continue; }
       break;
@@ -250,14 +252,14 @@ class Discord {
     const { retryAfter, ...res } = last;
     return res;
   }
-  post(url, payload) {
+  post(url, payload, method = 'POST') {
     return new Promise((resolve) => {
       let u; try { u = new URL(url); } catch { return resolve({ ok: false, status: 0, error: 'Invalid URL' }); }
       const lib = u.protocol === 'http:' ? http : https;
-      const req = lib.request({ protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method: 'POST', agent: this.opts.agent,
+      const req = lib.request({ protocol: u.protocol, hostname: u.hostname, port: u.port || undefined, path: u.pathname + u.search, method, agent: this.opts.agent,
         headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload), 'User-Agent': 'NodeGSM' }, timeout: 10000 }, (res) => {
         let data = '';
-        res.setEncoding('utf8'); res.on('data', (c) => { if (data.length < 4096) data += c; });
+        res.setEncoding('utf8'); res.on('data', (c) => { if (data.length < 65536) data += c; });
         res.on('end', () => {
           const status = res.statusCode || 0; const out = { ok: status >= 200 && status < 300, status };
           if (status === 429) {
@@ -266,6 +268,7 @@ class Discord {
             out.retryAfter = Number.isFinite(ra) ? ra : 1;
           }
           if (!out.ok) out.error = `HTTP ${status}`;
+          else if (data) { try { out.json = JSON.parse(data); } catch { /* 204 / not JSON */ } }
           resolve(out);
         });
       });
