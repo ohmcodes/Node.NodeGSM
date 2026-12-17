@@ -44,7 +44,7 @@ npm run serve          # http://127.0.0.1:8730 - the first start prints the acce
 - **Accounts:** the first visit shows a setup page (the access token printed on first start, or `NODEGSM_TOKEN`, is needed once) to create the owner account. After that people sign in with username + password, optionally with an authenticator app (TOTP). Roles: owner, admin, viewer. Lockout, rate limit and an audit trail in the NGSM log. Binds `127.0.0.1` by default; it refuses a public bind without authentication. There is **no built-in TLS**: put a reverse proxy in front (`deploy/nginx.conf.example`) and read [Putting NodeGSM on the internet](docs/GUIDE-web-linux.md#putting-nodegsm-on-the-internet) before exposing it.
 - **From the desktop app:** **Settings > Web access** serves the same page from the running exe (no second program). It starts with the app; with *Start NodeGSM on Windows login* the app starts in the tray, so the page is back after a reboot and sign-in. Network access is refused until an owner account exists.
 - **Relay (no open port):** NodeGSM can connect out to a relay you host (`npm run relay`, Settings > Web access > Relay) so a browser or the phone can reach it from anywhere: [docs/GUIDE-relay.md](docs/GUIDE-relay.md). The web page is also a mobile layout / installable app; an Android shell is in `mobile/`.
-- Docker: `docker compose up -d --build` (see `Dockerfile`); systemd: `deploy/nodegsm.service`.
+- Docker: `docker compose up -d --build` (see `Dockerfile`), or pull the prebuilt image `ghcr.io/ohmcodes/node.nodegsm:latest` (only the newest version is kept); systemd: `deploy/nodegsm.service`.
 - **Security notes:** an owner or admin account gives full control of your game servers (files, console, RCON) - use strong passwords, two-factor, TLS, a dedicated unprivileged user and publish only the game ports. Desktop-only features (folder picker, open in Explorer, tray, start on login, restart) are hidden in web mode.
 - **Linux is declared but untested:** the platform layer is unit-tested only and the games `mc`, `csgo`, `rust`, `palworld` are *declared, untested* for Linux. Everything else stays Windows only. Full guide: [docs/GUIDE-web-linux.md](docs/GUIDE-web-linux.md).
 
@@ -107,6 +107,7 @@ The logo is hand-written SVG in [`assets/`](assets) (`logo.svg` mark, `logo-word
 | [docs/TECH-data-formats.md](docs/TECH-data-formats.md) | backup manifest, event log line, `clusters.json`, auto-clear rules, `rcon:` sources |
 | [docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md) | decisions that need the owner's input, grouped by topic |
 | [docs/TESTING-CHECKLIST.md](docs/TESTING-CHECKLIST.md) | manual checks to run in the real app (clusters, backups, Discord, RCON, tick ...) |
+| [docs/RELEASING.md](docs/RELEASING.md) | **how to release**: installer, Docker image, signed APK, relay, web build |
 | [PLUGINS.md](PLUGINS.md) | the `plugin.json` format - every field (incl. cluster, backup, events, logging, consoles, tick metrics, auto-clear) and a complete example, `plugin.js`, converting WindowsGSM plugins |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | **how to open a pull request to add or fix a game** |
 | [Catalogue repository](https://github.com/ohmcodes/Node.NodeGSM.Catalogue) | **all games (plugins)**, PR validation, published as static files. NodeGSM downloads the list once and caches it |

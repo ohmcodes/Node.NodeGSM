@@ -17,7 +17,15 @@ npx cap add android     # once; creates mobile/android
 npm run apk             # mobile/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The APK is built locally (no CI). A release APK needs your own signing key (not part of this repository).
+`npm run apk` finds JDK 17/21 and the Android SDK itself (`build-apk.ps1`), so `JAVA_HOME` need not be set.
+
+### Shipping (release) APK
+```powershell
+npm run keystore        # once: creates nodegsm-release.jks + keystore.properties (both gitignored)
+# edit keystore.properties: put the passwords you typed
+npm run apk:release     # mobile/android/app/build/outputs/apk/release/app-release.apk (signed)
+```
+Back up `nodegsm-release.jks` and its passwords: app updates must be signed with the same key. Without `keystore.properties` (or the `NODEGSM_KEYSTORE*` env vars) the release APK comes out unsigned and cannot be installed. Raise `versionCode` in `android/app/build.gradle` for every release you publish. The APK is built locally (no CI).
 
 ## Status
 The debug APK builds (`BUILD SUCCESSFUL`, about 3.7 MB, 2026-12-03). It has **not been installed on a phone and has no automated tests yet**, so the connection screen and the in-app *Connections* button are unchecked on a device. The relay and web parts it connects to are tested (`npm test`).

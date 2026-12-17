@@ -153,6 +153,7 @@ Status: ✅ done and verified here (tests / the UI) · 🧪 done, but not tested
 | Logo in the app: header mark (inline SVG, follows the accent colour), window and taskbar icon, tray icon (16 + 32 px) | 🧪 | `assets/icon*.png`; the `.exe` file icon stays the Electron one while `signAndEditExecutable` is false (README) |
 | External links open in the default browser; in-app navigation blocked | ✅ | |
 | Legacy data folder kept after rename | ✅ | `%APPDATA%\node-wgsm2026\WGSM` if present, else `%APPDATA%\NodeGSM`; on Linux `$XDG_DATA_HOME/NodeGSM` (default `~/.local/share/NodeGSM`); Settings can move it to the NodeGSM folder |
+| Docker image on GitHub Packages (`ghcr.io/ohmcodes/node.nodegsm`), only the newest version kept | 🧪 | `.github/workflows/docker.yml`; written but not yet run on GitHub |
 | Automated GitHub release on a version tag | 🧪 | `.github/workflows/release.yml` builds the installer + portable exe and publishes a GitHub Release; written but not yet run on GitHub |
 | Choose the data folder (Settings -> Data location) | ✅ | **Change folder...** copies everything to an empty folder with progress, then restarts; **Use existing data...** points at a folder that already holds NodeGSM data; **Use the standard folder**; the old folder is never deleted; refused while a server runs or an install / update is in progress; stored in `data-location.txt` outside the data folder; `NODEGSM_DATA` overrides it |
 | Installer asks for the data folder | ✅ | NSIS page after the install-folder page (skipped for silent installs and when a folder was already chosen); the portable .exe uses Settings instead |
@@ -161,6 +162,16 @@ Status: ✅ done and verified here (tests / the UI) · 🧪 done, but not tested
 
 ## Changelog
 Newest first. Add an entry for every change. One entry = one `### <date> - <unique title>` heading followed by bullets (the website parses this format).
+
+### 2026-12-17 - Release guide
+- **Docs:** `docs/RELEASING.md` covers every release artifact (Windows installer / portable, Docker image on GitHub Packages, signed Android APK, relay image, hosted web build, Catalogue and Website), version bumping, a checklist and troubleshooting.
+
+### 2026-12-17 - Signed shipping APK script
+- **Mobile:** `npm run apk` (in `mobile/`) now finds JDK 17/21 and the Android SDK by itself (`build-apk.ps1`); `npm run keystore` creates the signing key once; `npm run apk:release` builds the signed release APK (`keystore.properties` or `NODEGSM_KEYSTORE*` env vars; key files are gitignored). Status: written, not yet run end to end.
+
+### 2026-12-17 - Docker image published to GitHub Packages (keeps only the newest version)
+- **Docker image:** `.github/workflows/docker.yml` builds the headless (web mode) image and pushes it to `ghcr.io/ohmcodes/node.nodegsm` (`latest` on every push to `main`, plus the version on every `v*` tag). Single platform (`linux/amd64`), no provenance / SBOM attestations, so each build is exactly one package version.
+- **Old packages are deleted:** after each push a `cleanup` job (`actions/delete-package-versions`, `min-versions-to-keep: 1`) removes every older version of the package, so only the newest image is kept. Status: written, not yet run on GitHub.
 
 ### 2026-12-03 - Hosted web build: the web UI on any static host, talking to a relay or a forwarded NodeGSM
 - **Hosted web build:** `npm run build:web` writes `dist-web/`, the normal web UI as static files for GitHub Pages, Netlify, nginx or any static host. A connect page asks for a relay (address + agent id) or a direct server address, remembers it in the browser and continues to the normal sign-in (password, authenticator code, passkey).

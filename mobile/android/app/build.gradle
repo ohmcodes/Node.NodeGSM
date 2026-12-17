@@ -1,5 +1,12 @@
 apply plugin: 'com.android.application'
 
+// Release signing: keystore.properties (gitignored, in mobile/) or env vars NODEGSM_KEYSTORE,
+// NODEGSM_KEYSTORE_PASSWORD, NODEGSM_KEY_ALIAS, NODEGSM_KEY_PASSWORD. Without them the release APK is unsigned.
+def ksProps = new Properties()
+def ksFile = rootProject.file('../keystore.properties')
+if (ksFile.exists()) { ksFile.withInputStream { ksProps.load(it) } }
+def ks = { String prop, String env -> ksProps.getProperty(prop) ?: System.getenv(env) }
+
 android {
     namespace "com.nodegsm.mobile"
     compileSdk rootProject.ext.compileSdkVersion
@@ -16,8 +23,20 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            def path = ks('storeFile', 'NODEGSM_KEYSTORE')
+            if (path) {
+                storeFile file(path)
+                storePassword ks('storePassword', 'NODEGSM_KEYSTORE_PASSWORD')
+                keyAlias ks('keyAlias', 'NODEGSM_KEY_ALIAS')
+                keyPassword ks('keyPassword', 'NODEGSM_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (ks('storeFile', 'NODEGSM_KEYSTORE')) { signingConfig signingConfigs.release }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

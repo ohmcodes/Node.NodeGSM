@@ -2,6 +2,7 @@
 
 The full, detailed changelog lives in [FEATURES.md](FEATURES.md#changelog) (newest first; the website parses that format). Summary of recent changes:
 
+- **2026-12-17** - Docker image on GitHub Packages (`ghcr.io/ohmcodes/node.nodegsm`), built by a workflow that deletes all older versions and keeps only the newest.
 - **2026-12-03** - Hosted web build (`npm run build:web`): the web UI on any static host, connecting to a relay or a forwarded NodeGSM; opt-in allowed pages and a session token for cross-site use.
 - **2026-12-02** - Discord live status board: one self-editing embed per server (status, players, CPU / RAM, FPS / tick, latency).
 - **2026-12-02** - Relay: NodeGSM can connect out to a relay you host so the browser, another PC or the phone reach it without an open port; mobile layout, installable web app and an Android shell (`mobile/`).

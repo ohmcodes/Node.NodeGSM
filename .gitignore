@@ -10,3 +10,8 @@ website/data/
 website/server/data/
 catalog/
 dist-web/
+
+# signing (never commit)
+mobile/keystore.properties
+mobile/*.jks
+mobile/*.keystore
