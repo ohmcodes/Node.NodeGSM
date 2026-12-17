@@ -163,6 +163,9 @@ Status: ✅ done and verified here (tests / the UI) · 🧪 done, but not tested
 ## Changelog
 Newest first. Add an entry for every change. One entry = one `### <date> - <unique title>` heading followed by bullets (the website parses this format).
 
+### 2026-12-17 - Docs: how the APK connects and hosting the relay for free
+- **Docs:** `docs/GUIDE-relay.md` now compares relay vs port forwarding for the phone app (APK is an HTTPS-only WebView shell), notes a tunnel (Cloudflare Tunnel / Tailscale Funnel) as an untested alternative, and lists what can and cannot host the relay on free plans (sleeping, no persistent disk, static / serverless hosts do not work). Two new troubleshooting rows.
+
 ### 2026-12-17 - Release guide
 - **Docs:** `docs/RELEASING.md` covers every release artifact (Windows installer / portable, Docker image on GitHub Packages, signed Android APK, relay image, hosted web build, Catalogue and Website), version bumping, a checklist and troubleshooting.
 

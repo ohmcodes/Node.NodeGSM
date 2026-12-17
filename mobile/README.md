@@ -5,7 +5,7 @@ A thin [Capacitor](https://capacitorjs.com/) shell. It keeps a list of connectio
 - **Relay** connection: `https://<relay>/r/<agent id>/` (no open port at home; see `docs/GUIDE-relay.md`).
 - **Direct** connection: `https://<your address>/` (port forwarded or behind your own reverse proxy; see `docs/GUIDE-web-linux.md`).
 
-Only `https://` addresses are accepted. Inside the app the web UI shows a small **Connections** button (the user agent contains `NodeGSMApp`) that returns to the list.
+Only `https://` addresses are accepted. The APK never talks to the desktop app directly: it needs a relay or a forwarded port + HTTPS (comparison, free-hosting notes and tunnels in [docs/GUIDE-relay.md](../docs/GUIDE-relay.md#how-the-phone-app-apk-connects-relay-or-port-forwarding)). Inside the app the web UI shows a small **Connections** button (the user agent contains `NodeGSMApp`) that returns to the list.
 
 ## Build the APK
 Needs Node 20+, the Android SDK (Android Studio) and **JDK 17 or 21** (Gradle 8.2 in the Capacitor 6 project cannot run on JDK 22+; Android Studio 2026 bundles JDK 25, so point `JAVA_HOME` at a 17 / 21 JDK, for example `C:\Java\jdk-17.0.21+9`).

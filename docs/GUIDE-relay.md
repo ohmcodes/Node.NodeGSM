@@ -55,6 +55,37 @@ Instead of using the relay's own pages you can put the web UI on any static host
 3. Open the site, choose *Through a relay* (relay address + agent id) or *Directly* (a server address with a forwarded port), then sign in as usual.
 The relay needs no setting for this; it passes the cross-site headers through. Backup downloads are not available this way. Because the page and the server are different sites, the sign-in is a session token kept in the tab (closing the tab signs out).
 
+## How the phone app (APK) connects: relay or port forwarding
+The APK does not talk to the desktop app directly. It is a WebView shell that opens NodeGSM's normal web UI over **HTTPS** (plain `http://` addresses are refused), the same page a browser would load. So you need one of two routes:
+
+| | Relay | Direct (port forwarding) |
+|---|---|---|
+| Path | phone ──https──> relay <──outbound── NodeGSM | phone ──https──> your home IP / domain ──> NodeGSM |
+| Open a port at home | No | Yes (router forward) |
+| Extra needed | A relay with a domain + TLS (below) | Settings > Web access on, plus an HTTPS reverse proxy ([deploy/nginx.conf.example](../deploy/nginx.conf.example)) |
+| Works behind CGNAT (ISP shares one public IP) | Yes | No |
+| APK connection address | `https://<relay>/r/<id>/` | `https://<your-domain>/` |
+
+Pick the relay if you have no public IP or do not want to open ports. Pick direct if you already have a domain and a reverse proxy. On the same Wi-Fi you still need an HTTPS address. None of this has been tested on a real phone yet: try the debug APK first.
+
+### Tunnel instead of a relay (untested alternative)
+A tunnel such as Cloudflare Tunnel or Tailscale Funnel can expose NodeGSM's own web port with HTTPS, without a relay and without port forwarding. That is the "direct" route with the tunnel's HTTPS address as the APK connection. Not tested with NodeGSM, but it is the same web server a reverse proxy would sit in front of.
+
+## Hosting the relay on free hosting
+The relay is a normal long-running Node process with permanent WebSockets (`npm run relay`, or `deploy/relay/Dockerfile`). Free plans change often: check the current terms before relying on one.
+
+**Will not work:** static or serverless hosts (GitHub Pages, Netlify, Vercel functions, Cloudflare Pages). They cannot hold the permanent WebSocket the desktop app keeps open. They are fine for the *hosted web build* (`npm run build:web`), not for the relay.
+
+**Can work:**
+- **An always-free VM** (for example Oracle Cloud Always Free): best fit. A real machine with a disk; run the Docker image there. Needs a card to sign up and capacity can be scarce in some regions.
+- **Free container hosts** (Render, Fly.io, Koyeb and similar) running the Docker image. Check:
+  - *Sleeping:* free instances often sleep when idle. The desktop app reconnects by itself, but the phone gets an error until the relay wakes.
+  - *Storage:* the relay keeps agents and invites in files under `RELAY_DATA` (`agents.json`). Without a persistent disk a restart wipes them and you must enroll the agent again.
+  - *Bandwidth caps* and *terms of service* (some forbid proxy-style traffic).
+- **Your own hardware** (spare PC, Raspberry Pi): works, but then you are back to forwarding a port.
+
+On any host you need HTTPS (the APK requires it; most hosts give a certificate and domain automatically), and a proxy in front must keep the original `Host` header (see below).
+
 ## Phone app
 - **Installable web app (PWA):** open the relay or direct address in the phone browser over HTTPS and choose *Add to Home screen* / *Install app*.
 - **Android app (APK):** `mobile/` is a Capacitor shell with a connection list (relay or direct, https only); see [mobile/README.md](../mobile/README.md). The debug APK builds locally; it has not been tested on a phone yet.
@@ -66,5 +97,7 @@ The relay needs no setting for this; it passes the cross-site headers through. B
 | *The relay refused the id / secret* | Wrong, revoked or suspended agent. |
 | *Another NodeGSM is using the same relay id* | Two installs share one id; give each its own. |
 | 502 on the relay address | The agent is not connected (PC off, relay toggle off, no internet). |
+| APK says the address is not allowed | Only `https://` addresses are accepted: add HTTPS (TLS) in front of the relay or NodeGSM. |
+| Relay works, then 502 after a while on a free host | The free instance went to sleep or was restarted without a persistent disk; wake it, or enroll the agent again if `agents.json` was lost. |
 | Login works but the page loops back to login | The proxy in front of the relay changes `Host`; keep `proxy_set_header Host $host`. |
 | 429 | A per-agent or per-IP limit was reached; wait a minute or raise the `RELAY_*` limits. |
