@@ -64,8 +64,7 @@ npm run apk                # debug APK, for testing (installable, not for the st
 ```
 **Shipping (signed) APK:**
 ```powershell
-npm run keystore           # ONCE: creates nodegsm-release.jks + keystore.properties
-# edit keystore.properties and enter the passwords you typed
+npm run keystore           # ONCE: asks for a password, creates nodegsm-release.jks + keystore.properties
 npm run apk:release        # mobile\android\app\build\outputs\apk\release\app-release.apk
 ```
 - **Back up `nodegsm-release.jks` and its passwords.** Updates must be signed with the same key; if it is lost, users must uninstall and reinstall. Both files are gitignored: never commit them.
@@ -105,5 +104,6 @@ These are separate repositories with their own flow:
 | Docker push: "permission denied" | Repo Settings > Actions > General > Workflow permissions: allow read and write; check the package is linked to the repo. |
 | Docker cleanup job fails | The package must exist first (the push job creates it); the cleanup job needs `packages: write`. |
 | APK build: "Please set the JAVA_HOME" | Use `npm run apk` (the script finds the JDK); `JAVA_HOME` must be the folder that contains `bin\java.exe` (for example `C:\Java\jdk-17.0.21+9`, not `C:\Java`). |
+| "keystore password was incorrect" | `keystore.properties` and the `.jks` disagree. Delete both and run `npm run keystore` again (it writes both with the same password). Only safe before you have published a signed APK. |
 | Release APK will not install | It is unsigned: create the keystore (`npm run keystore`) and rebuild. |
 | SmartScreen warning on the exe | Expected without code signing; see section 2. |
