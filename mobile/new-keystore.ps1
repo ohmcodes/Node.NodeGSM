@@ -8,7 +8,7 @@ $keytool = Join-Path $env:JAVA_HOME 'bin\keytool.exe'
 & $keytool -genkeypair -v -keystore nodegsm-release.jks -alias nodegsm -keyalg RSA -keysize 2048 -validity 10000
 if ($LASTEXITCODE) { throw 'keytool failed' }
 @"
-storeFile=../nodegsm-release.jks
+storeFile=nodegsm-release.jks
 storePassword=CHANGE-ME
 keyAlias=nodegsm
 keyPassword=CHANGE-ME

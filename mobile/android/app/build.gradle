@@ -27,7 +27,8 @@ android {
         release {
             def path = ks('storeFile', 'NODEGSM_KEYSTORE')
             if (path) {
-                storeFile file(path)
+                // a relative path is relative to mobile/ (where keystore.properties lives)
+                storeFile new File(path).isAbsolute() ? new File(path) : new File(ksFile.parentFile, path)
                 storePassword ks('storePassword', 'NODEGSM_KEYSTORE_PASSWORD')
                 keyAlias ks('keyAlias', 'NODEGSM_KEY_ALIAS')
                 keyPassword ks('keyPassword', 'NODEGSM_KEY_PASSWORD')
