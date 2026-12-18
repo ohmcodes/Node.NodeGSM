@@ -10,6 +10,7 @@ website/data/
 website/server/data/
 catalog/
 dist-web/
+web/site/
 
 # signing (never commit)
 mobile/keystore.properties

@@ -1,0 +1,15 @@
+# Serves the built site (./site) over HTTPS with an automatic Let's Encrypt certificate.
+{$WEB_DOMAIN} {
+	root * /srv
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	# the service worker must never be cached for long, or updates would not reach people
+	@sw path /sw.js
+	header @sw Cache-Control "no-cache"
+	file_server
+}

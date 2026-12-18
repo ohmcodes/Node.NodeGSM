@@ -54,6 +54,12 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      - name: Build the hosted web site (nodegsm-web.zip)
+        shell: pwsh
+        run: |
+          node scripts/build-web.js
+          Compress-Archive -Path web/site/* -DestinationPath dist/nodegsm-web.zip
+
       - name: Publish the GitHub Release
         shell: bash
         env:
@@ -61,7 +67,7 @@ jobs:
         run: |
           flags=""
           case "$TAG" in *-*) flags="--prerelease" ;; esac
-          files=(dist/*.exe dist/*.exe.blockmap dist/latest.yml)
+          files=(dist/*.exe dist/*.exe.blockmap dist/latest.yml dist/nodegsm-web.zip)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
           else

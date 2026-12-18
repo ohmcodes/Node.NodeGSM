@@ -2,6 +2,7 @@
 
 The full, detailed changelog lives in [FEATURES.md](FEATURES.md#changelog) (newest first; the website parses that format). Summary of recent changes:
 
+- **2026-12-17** - `web/` folder: the hosted web site is built into `web/site/` and can be published with Docker + Caddy or any static host; `nodegsm-web.zip` is attached to releases.
 - **2026-12-17** - The relay now lives in its own self-contained `relay/` folder with a Docker + Caddy setup (automatic HTTPS); `deploy/relay` removed.
 - **2026-12-17** - Docs: how the phone app connects (relay vs port forwarding) and hosting the relay on free hosting.
 - **2026-12-17** - Docker image on GitHub Packages (`ghcr.io/ohmcodes/node.nodegsm`), built by a workflow that deletes all older versions and keeps only the newest.

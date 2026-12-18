@@ -49,7 +49,7 @@ Limits per agent (defaults in `RELAY_*`, overridable per agent in `agents.json` 
 
 ## Host the web UI separately (static host)
 Instead of using the relay's own pages you can put the web UI on any static host (GitHub Pages, Netlify, nginx):
-1. `npm run build:web` and upload the `dist-web/` folder.
+1. `npm run build:web` and upload the `web/site/` folder.
 2. In NodeGSM > Settings > Web access > **Allowed web pages** add the address of that site (e.g. `https://nodegsm.example.com`). A headless server uses `--allow-origin` or `NODEGSM_ALLOWED_ORIGINS`. Without this nobody can use the site against your NodeGSM.
 3. Open the site, choose *Through a relay* (relay address + agent id) or *Directly* (a server address with a forwarded port), then sign in as usual.
 The relay needs no setting for this; it passes the cross-site headers through. Backup downloads are not available this way. Because the page and the server are different sites, the sign-in is a session token kept in the tab (closing the tab signs out).

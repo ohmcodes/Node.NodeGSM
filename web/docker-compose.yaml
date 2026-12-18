@@ -1,0 +1,24 @@
+# Publishes the NodeGSM web site with automatic HTTPS. From this folder:
+#   1. build the site once (from the repository root):  npm run build:web      -> web/site/
+#      (or download nodegsm-web.zip from a GitHub Release and unzip it here as ./site)
+#   2. cp .env.example .env     (set WEB_DOMAIN)
+#   3. docker compose up -d
+# Ports 80 and 443 must reach this machine. The site holds no data and no secrets: it is only static files.
+services:
+  web:
+    image: caddy:2
+    container_name: nodegsm-web
+    restart: unless-stopped
+    environment:
+      WEB_DOMAIN: "${WEB_DOMAIN:?set WEB_DOMAIN in .env}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+volumes:
+  caddy-data:
+  caddy-config:

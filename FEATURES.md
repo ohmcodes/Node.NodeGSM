@@ -120,7 +120,7 @@ Status: ✅ done and verified here (tests / the UI) · 🧪 done, but not tested
 ## App
 | Feature | Status | Notes |
 |---|---|---|
-| Hosted web build (`npm run build:web` -> `dist-web/`): the web UI on any static host, connects to a relay or a forwarded NodeGSM; allowed pages are listed in Settings > Web access | 🧪 | `scripts/build-web.js`, `src/renderer/remote.js` + `connect.html`; CORS + `Authorization: Session` token, unit-tested through the relay; not tried on a real static host or phone. See [docs/GUIDE-relay.md](docs/GUIDE-relay.md) |
+| Hosted web build (`npm run build:web` -> `web/site/`): the web UI on any static host, connects to a relay or a forwarded NodeGSM; allowed pages are listed in Settings > Web access | 🧪 | `scripts/build-web.js`, `src/renderer/remote.js` + `connect.html`; CORS + `Authorization: Session` token, unit-tested through the relay; not tried on a real static host or phone. See [docs/GUIDE-relay.md](docs/GUIDE-relay.md) |
 | Relay: connect NodeGSM to your own relay so browser / phone reach it without an open port (Settings > Web access > Relay; `relay/src`) | ✅ | Outbound only, tunnelled HTTP + WebSocket, personal or shared (invite codes, limits). Tested headless only; the relay operator can read traffic (no end-to-end encryption). See [docs/GUIDE-relay.md](docs/GUIDE-relay.md) |
 | Discord live status board: one embed per server, edited in place (status, players, CPU / RAM, FPS / tick, latency, uptime) | 🧪 | Discord view > Live status board + per server toggle; tested against a fake Discord server, not the real API. See [docs/GUIDE-discord.md](docs/GUIDE-discord.md) |
 | Phone: mobile layout + installable web app (PWA); Android shell `mobile/` | 🧪 | The debug APK builds locally (JDK 17 / 21 + Android SDK, `mobile/README.md`); not installed on a phone yet |
@@ -163,6 +163,11 @@ Status: ✅ done and verified here (tests / the UI) · 🧪 done, but not tested
 ## Changelog
 Newest first. Add an entry for every change. One entry = one `### <date> - <unique title>` heading followed by bullets (the website parses this format).
 
+### 2026-12-17 - web/ folder: a publishable, self-contained web site
+- **web/:** `npm run build:web` now writes `web/site/` (was `dist-web/`); the `web/` folder holds the Caddy config, `docker-compose.yaml` and `.env.example` to publish it with automatic HTTPS, plus a README. `WEB_RELAY_URL=https://relay.example.com npm run build:web` pre-fills the relay address on the connect page (for a service you run).
+- **Release:** the release workflow now also attaches `nodegsm-web.zip` (the built site) to every GitHub Release. Not yet run on GitHub.
+- **Docs:** the security model for running a relay + web as a service is written down in `web/README.md` (what the operator does and does not hold; TLS ends at the relay, so traffic is technically visible to the operator; each user must add the site under Allowed web pages; passkeys on a separately hosted site are untested).
+
 ### 2026-12-17 - Relay moved into its own self-contained folder, with Docker + Caddy (automatic HTTPS)
 - **Relay folder:** `src/relay` is now `relay/` (code in `relay/src`, its own `package.json` with only `ws`, `Dockerfile`, `docker-compose.yaml`, `Caddyfile`, `.env.example`, `nginx.conf.example`, `README.md`). Copy just that folder to the machine with the public IP. `npm run relay` still works from the repository root.
 - **One-command HTTPS:** `docker compose up -d --build` in `relay/` starts the relay plus Caddy, which gets and renews a Let's Encrypt certificate for `RELAY_DOMAIN` (ports 80 + 443 only). Not run against a real domain yet (no Docker on the dev machine); the relay itself was started standalone from the folder and answers `/healthz`.
@@ -182,7 +187,7 @@ Newest first. Add an entry for every change. One entry = one `### <date> - <uniq
 - **Old packages are deleted:** after each push a `cleanup` job (`actions/delete-package-versions`, `min-versions-to-keep: 1`) removes every older version of the package, so only the newest image is kept. Status: written, not yet run on GitHub.
 
 ### 2026-12-03 - Hosted web build: the web UI on any static host, talking to a relay or a forwarded NodeGSM
-- **Hosted web build:** `npm run build:web` writes `dist-web/`, the normal web UI as static files for GitHub Pages, Netlify, nginx or any static host. A connect page asks for a relay (address + agent id) or a direct server address, remembers it in the browser and continues to the normal sign-in (password, authenticator code, passkey).
+- **Hosted web build:** `npm run build:web` writes `web/site/`, the normal web UI as static files for GitHub Pages, Netlify, nginx or any static host. A connect page asks for a relay (address + agent id) or a direct server address, remembers it in the browser and continues to the normal sign-in (password, authenticator code, passkey).
 - **Cross-site access is opt-in:** a server only answers other sites listed under Settings > Web access > Allowed web pages (also `--allow-origin` / `NODEGSM_ALLOWED_ORIGINS`); exact https origins only. Others get no CORS headers and a refused preflight.
 - **Session token instead of the cookie:** to an allowed page the login also returns a session token sent as `Authorization: Session <token>` (and as the WebSocket sub-protocol); it lives in sessionStorage, so closing the tab signs out. The app's own pages still use the HttpOnly cookie and never get a token.
 - **Discord board shows the player count up front:** a bold `7/20 players online` line under the title (or why there is none: offline / the game cannot be queried).

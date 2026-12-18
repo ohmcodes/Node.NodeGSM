@@ -9,7 +9,7 @@ This is the full picture of how you reach NodeGSM from the desktop app, a browse
 | **Web server** | `src/server/headless.js`, `webAccess.js`, `auth.js` | The same core and UI over HTTP + WebSocket. Accounts, 2FA, passkeys, roles, per-server permissions. Started by the app (Settings > Web access) or alone (`npm run serve`, Docker, systemd). | Same PC, or a Linux/dev server |
 | **Relay** | `relay/src` (self-contained: needs only `ws`) | A small public server. The app connects **out** to it, so no port forward. It forwards browser requests to the app. | A server you host (VPS) |
 | **Relay agent** | `src/main/relayAgent.js` | The part of the app that holds the outbound connection to the relay. | Inside the app / web server |
-| **Hosted web build** | `scripts/build-web.js` -> `dist-web/` | The web UI as static files for any static host. Asks which relay or server to control. | GitHub Pages, Netlify, nginx ... |
+| **Hosted web build** | `scripts/build-web.js` -> `web/site/` | The web UI as static files for any static host. Asks which relay or server to control. | GitHub Pages, Netlify, nginx ... |
 | **Android app** | `mobile/` | Capacitor shell: a connection list that opens the web UI of a server or relay address. | Phone (APK) |
 
 The UI code is shared: `src/renderer` is used by Electron, by the web server, by the relay's `/r/<id>/` pages (they are the app's pages) and by the hosted build.
@@ -23,7 +23,7 @@ The UI code is shared: `src/renderer` is used by Electron, by the web server, by
 | The relay server (agents, tunnel, front page, limits) | `relay/src/` (self-contained) and `relay/` | `docs/GUIDE-relay.md` |
 | The relay client inside the app (outbound connection) | `src/main/relayAgent.js` | `relay/src/protocol.js` is shared with the relay |
 | The tunnel frames | `relay/src/protocol.js` | `relay/src/tunnel.js`, `src/main/relayAgent.js`, `docs/TECH-api.md` |
-| The hosted (static) web build | `scripts/build-web.js`, `src/renderer/remote.js`, `connect.html`, `connect.js`; output `dist-web/` (generated, git-ignored) | server side: CORS in `src/server/headless.js` |
+| The hosted (static) web build | `scripts/build-web.js`, `src/renderer/remote.js`, `connect.html`, `connect.js`; output `web/site/` (generated, git-ignored) | server side: CORS in `src/server/headless.js` |
 | The Android / iOS shell | `mobile/` | `mobile/README.md` |
 | Discord alerts, bot, live status board | `src/main/services/discord*.js` | `docs/GUIDE-discord.md` |
 
@@ -89,7 +89,7 @@ Do the steps in order. Each ends with a check. Stop at the step you need.
 4. Open that link from your phone browser on mobile data, sign in. **Check:** same servers, live updates. Stop NodeGSM -> the link answers 502.
 
 ### Step 5. Host the web UI separately (optional)
-1. `npm run build:web` -> upload `dist-web/` to GitHub Pages / any static host (e.g. `https://nodegsm.example.com`).
+1. `npm run build:web` -> upload `web/site/` to GitHub Pages / any static host (e.g. `https://nodegsm.example.com`).
 2. In the app: Settings > Web access > **Allowed web pages**: add `https://nodegsm.example.com`, Save.
 3. Open the site, choose *Through a relay* (`https://relay.example.com` + agent id) or *Directly*, then sign in. **Check:** servers load; close the tab and you are signed out.
 4. If it says it cannot reach NodeGSM: the origin is not listed exactly (scheme and port matter), or the server/relay is offline.

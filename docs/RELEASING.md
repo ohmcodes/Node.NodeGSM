@@ -8,7 +8,7 @@ Everything that ships, how it is built, and where it ends up. Run `npm test` bef
 | Docker image (web / Linux) | `.github/workflows/docker.yml` | `ghcr.io/ohmcodes/node.nodegsm` | yes, on push to `main` and on `v*` tags |
 | Android APK | `mobile/build-apk.ps1` (`npm run apk`, `npm run apk:release`) | attach to the GitHub Release by hand | no, built locally |
 | Relay image | `relay/Dockerfile` | your own server (or a registry you choose) | no |
-| Hosted web build | `npm run build:web` | any static host | no |
+| Hosted web site (`web/`) | `npm run build:web`; `nodegsm-web.zip` is attached to every GitHub Release | any static host, or `web/docker-compose.yaml` (Caddy, HTTPS) | zip: yes, on a `v*` tag |
 | Games (plugins) | Catalogue repo `.github/workflows/catalogue.yml` | the catalogue the app downloads | yes, in that repo |
 | Website | Website repo | your host | see that repo |
 
@@ -82,9 +82,9 @@ Or `docker compose up -d --build` in `relay/`: relay + Caddy with automatic HTTP
 
 ## 6. Hosted web build (static site)
 ```powershell
-npm run build:web          # writes dist-web\
+npm run build:web          # writes web\site\
 ```
-Upload `dist-web\` to GitHub Pages, Netlify, nginx or any static host. The server or relay it connects to must allow the site's origin (Settings > Web access > Allowed web pages, or `NODEGSM_ALLOWED_ORIGINS`).
+Upload `web\site\` to GitHub Pages, Netlify, nginx or any static host. The server or relay it connects to must allow the site's origin (Settings > Web access > Allowed web pages, or `NODEGSM_ALLOWED_ORIGINS`).
 
 ## 7. Catalogue (games) and Website
 These are separate repositories with their own flow:
