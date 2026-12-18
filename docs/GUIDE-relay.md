@@ -24,13 +24,12 @@ The two switches are independent: **Allow access from a web browser** (hosts the
 
 ## Run your own relay (personal use)
 ```powershell
-npm run relay                              # or: node src/relay/index.js   (default 127.0.0.1:8740)
-node src/relay/index.js add-agent my-pc    # prints the id and the secret once
+npm run relay                              # or: node relay/src/index.js   (default 127.0.0.1:8740)
+node relay/src/index.js add-agent my-pc    # prints the id and the secret once
 ```
-Docker: `docker compose -f deploy/relay/docker-compose.yaml up -d --build`, then
-`docker compose -f deploy/relay/docker-compose.yaml exec relay node src/relay/index.js add-agent my-pc`.
+Docker with automatic HTTPS (Caddy): the **`relay/` folder is self-contained** (copy it to the machine with the public IP). In it: `cp .env.example .env`, set `RELAY_DOMAIN`, `docker compose up -d --build`, then `docker compose exec relay node src/index.js add-agent my-pc`. Full steps: [relay/README.md](../relay/README.md).
 
-Put nginx or Caddy with TLS in front ([deploy/relay/nginx.conf.example](../deploy/relay/nginx.conf.example)). It **must keep the `Host` header** and pass WebSocket upgrades, and you start the relay with `RELAY_TRUST_PROXY=1` so rate limits use the real client address.
+Put nginx or Caddy with TLS in front ([relay/Caddyfile](../relay/Caddyfile), [relay/nginx.conf.example](../relay/nginx.conf.example)). It **must keep the `Host` header** and pass WebSocket upgrades, and you start the relay with `RELAY_TRUST_PROXY=1` so rate limits use the real client address.
 
 Then in the NodeGSM desktop app: Settings > Web access > **Relay**: tick *Connect to a relay*, enter the relay address, the id and the secret, Save. The status line shows *Connected* and the address to use: `https://relay.example.com/r/<id>/`. The relay connection waits until an owner account exists (Web access > Accounts).
 
@@ -42,7 +41,7 @@ The NodeGSM web UI itself is always available at `https://<relay>/r/<id>/`. With
 ## Offer a relay to other people
 Set `RELAY_MODE=public`. Each NodeGSM install is its own tenant (own id and secret, own `/r/<id>/` address, nothing shared).
 
-1. Create a one-time invite: `node src/relay/index.js invite 24` (valid 24 hours).
+1. Create a one-time invite: `node relay/src/index.js invite 24` (valid 24 hours).
 2. The user enters your relay address and the code in Settings > Web access > Relay and clicks **Get id and secret**; NodeGSM redeems it at `POST /enroll` and stores the id and secret.
 3. Manage tenants: `list`, `suspend <id>`, `resume <id>`, `revoke <id>`.
 
@@ -72,7 +71,7 @@ Pick the relay if you have no public IP or do not want to open ports. Pick direc
 A tunnel such as Cloudflare Tunnel or Tailscale Funnel can expose NodeGSM's own web port with HTTPS, without a relay and without port forwarding. That is the "direct" route with the tunnel's HTTPS address as the APK connection. Not tested with NodeGSM, but it is the same web server a reverse proxy would sit in front of.
 
 ## Hosting the relay on free hosting
-The relay is a normal long-running Node process with permanent WebSockets (`npm run relay`, or `deploy/relay/Dockerfile`). Free plans change often: check the current terms before relying on one.
+The relay is a normal long-running Node process with permanent WebSockets (`npm run relay`, or `relay/Dockerfile`). Free plans change often: check the current terms before relying on one.
 
 **Will not work:** static or serverless hosts (GitHub Pages, Netlify, Vercel functions, Cloudflare Pages). They cannot hold the permanent WebSocket the desktop app keeps open. They are fine for the *hosted web build* (`npm run build:web`), not for the relay.
 

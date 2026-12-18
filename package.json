@@ -6,7 +6,7 @@
   "scripts": {
     "start": "electron .",
     "serve": "node src/server/headless.js",
-    "relay": "node src/relay/index.js",
+    "relay": "node relay/src/index.js",
     "serve:dev": "node --watch src/server/headless.js --port 8731",
     "test": "node test/smoke.js",
     "dist": "electron-builder --win",
@@ -41,6 +41,7 @@
     },
     "files": [
       "src/**",
+      "relay/src/protocol.js",
       "assets/**",
       "package.json"
     ],

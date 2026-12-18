@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 'use strict';
 // NodeGSM relay entry point.
-//   node src/relay/index.js                 start the relay
-//   node src/relay/index.js add-agent <name>   create an agent (prints id + secret once)
-//   node src/relay/index.js invite [hours]     one-time enrol code (RELAY_MODE=public, redeemed from NodeGSM Settings)
-//   node src/relay/index.js list | suspend <id> | resume <id> | revoke <id>
+//   node relay/src/index.js                 start the relay
+//   node relay/src/index.js add-agent <name>   create an agent (prints id + secret once)
+//   node relay/src/index.js invite [hours]     one-time enrol code (RELAY_MODE=public, redeemed from NodeGSM Settings)
+//   node relay/src/index.js list | suspend <id> | resume <id> | revoke <id>
 // Env: RELAY_HOST RELAY_PORT RELAY_DATA RELAY_MODE=private|public RELAY_TRUST_PROXY RELAY_WEB=1 (front page at /) RELAY_MAX_CLIENTS RELAY_REQ_PER_MIN RELAY_BYTES_PER_DAY RELAY_ALLOW_DOWNLOADS
 const path = require('path');
 const os = require('os');

@@ -4,7 +4,7 @@
 const http = require('http');
 const https = require('https');
 const WebSocket = require('ws');
-const P = require('../relay/protocol');
+const P = require('../../relay/src/protocol');
 
 const MIN_BACKOFF = 1000; const MAX_BACKOFF = 60000; const WATCHDOG_MS = 75000;
 

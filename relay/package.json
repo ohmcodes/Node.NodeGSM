@@ -1,0 +1,17 @@
+{
+  "name": "nodegsm-relay",
+  "version": "0.0.1",
+  "private": true,
+  "description": "NodeGSM relay: a small public server that NodeGSM connects OUT to, so the web UI and the phone app reach it without an open port.",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "add-agent": "node src/index.js add-agent",
+    "invite": "node src/index.js invite"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "dependencies": {
+    "ws": "8.23.0"
+  }
+}

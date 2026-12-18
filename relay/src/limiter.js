@@ -1,6 +1,6 @@
 'use strict';
 // Failure limiter for the relay (enrol codes, agent logins): N failures per window lock the key out for a while.
-// Kept here, not imported from src/server, so src/relay depends only on `ws` and its own files and can be moved or packaged alone.
+// Kept here, not imported from src/server, so relay/src depends only on `ws` and its own files and can be moved or packaged alone.
 class RateLimiter {
   constructor({ maxFailures = 5, windowMs = 15 * 60 * 1000, lockMs = 15 * 60 * 1000, now = Date.now } = {}) {
     Object.assign(this, { maxFailures, windowMs, lockMs, now });

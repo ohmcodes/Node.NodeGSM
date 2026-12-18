@@ -25,7 +25,7 @@ const DEFAULTS = {
   logging: { retentionDays: 30 }, // NGSM event log retention
   steam: { username: '' },   // the Steam account signed in under Settings > Steam account (only the name; SteamCMD keeps its own login token, NodeGSM never stores the password)
   web: { enabled: false, host: '127.0.0.1', port: 8730, https: false, trustProxy: false, require2fa: false, sessionHours: 12, allowedOrigins: [] }, // Web access: the browser UI served by the desktop app (accounts: <data>/web-users.json)
-  relay: { enabled: false, url: '', id: '', secret: '' }, // Relay: outbound connection to your NodeGSM relay (src/relay) so the web / phone app can reach this PC without an open port
+  relay: { enabled: false, url: '', id: '', secret: '' }, // Relay: outbound connection to your NodeGSM relay (relay/src) so the web / phone app can reach this PC without an open port
   catalogueUrl: '',           // plugin catalogue: https:// address or a local folder; '' = the official catalogue
 };
 const HOST = /^(?:[A-Za-z0-9.-]{1,253}|\[?[0-9A-Fa-f:]{2,45}\]?)$/;

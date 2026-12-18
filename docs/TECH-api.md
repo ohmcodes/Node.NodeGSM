@@ -207,7 +207,7 @@ Served by `WebAccess.api(actor)` (`src/server/webAccess.js`), on `POST /api/<nam
 Channels not listed for viewers answer `403 { ok: false, error: "Your account is read-only (viewer)." }`; owner-only ones (`relaunch`, `eventLogClear`, `discordTest`, `discordBotTest`, `discordBotRestart`, plugin install / reload, catalogue install / refresh, data location) answer 403 to admins.
 
 ## Relay tunnel protocol
-Defined in `src/relay/protocol.js`. The agent opens `wss://<relay>/agent` and sends JSON text frames (bodies base64).
+Defined in `relay/src/protocol.js`. The agent opens `wss://<relay>/agent` and sends JSON text frames (bodies base64).
 
 | Frame | Direction | Fields |
 |---|---|---|

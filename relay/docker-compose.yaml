@@ -1,0 +1,45 @@
+# NodeGSM relay + Caddy (HTTPS) in one go. Run from this folder:
+#   cp .env.example .env      (set RELAY_DOMAIN)
+#   docker compose up -d --build
+# Create an agent (id + secret, shown once):
+#   docker compose exec relay node src/index.js add-agent my-pc
+# Open ports 80 and 443 on this machine / router (80 is needed for the certificate). Nothing else.
+# Using nginx instead of Caddy? Start only the relay: docker compose up -d --build relay   (it listens on 127.0.0.1:8740; see nginx.conf.example)
+services:
+  relay:
+    build: .
+    container_name: nodegsm-relay
+    restart: unless-stopped
+    environment:
+      RELAY_MODE: "${RELAY_MODE:-private}"
+      RELAY_TRUST_PROXY: "1"
+      RELAY_WEB: "${RELAY_WEB:-1}"
+      RELAY_MAX_CLIENTS: "${RELAY_MAX_CLIENTS:-}"
+      RELAY_REQ_PER_MIN: "${RELAY_REQ_PER_MIN:-}"
+      RELAY_BYTES_PER_DAY: "${RELAY_BYTES_PER_DAY:-}"
+      RELAY_ALLOW_DOWNLOADS: "${RELAY_ALLOW_DOWNLOADS:-}"
+    volumes:
+      - relay-data:/data
+    ports:
+      - "127.0.0.1:8740:8740"
+
+  caddy:
+    image: caddy:2
+    container_name: nodegsm-relay-caddy
+    restart: unless-stopped
+    depends_on:
+      - relay
+    environment:
+      RELAY_DOMAIN: "${RELAY_DOMAIN:?set RELAY_DOMAIN in .env}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+
+volumes:
+  relay-data:
+  caddy-data:
+  caddy-config:

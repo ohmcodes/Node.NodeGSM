@@ -17,6 +17,7 @@ Start with the project [README](../README.md). This folder holds the user guides
 | [GUIDE-discord.md](GUIDE-discord.md) | Webhook alerts, the embed editor, per-server overrides, the slash-command bot |
 | [GUIDE-web-linux.md](GUIDE-web-linux.md) | Web mode (headless server) and Linux: install, systemd, Docker, nginx + TLS, first login, hardening checklist, limits of web mode, per-game Linux caveats |
 | [GUIDE-relay.md](GUIDE-relay.md) | Relay: reach NodeGSM from anywhere without an open port; run your own or offer one to others; phone app |
+| [RELEASING.md](RELEASING.md) | How to release: Windows installer, Docker image, signed APK, relay, web build |
 | [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | How the app, web server, relay, hosted web build and phone app fit together, with a step-by-step run guide |
 | [GUIDELINES.md](GUIDELINES.md) | Why the code is the way it is (relay, web UI, line endings); read before changing those parts |
 

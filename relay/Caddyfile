@@ -1,0 +1,16 @@
+# Caddy terminates TLS (automatic Let's Encrypt certificate) and forwards to the relay container.
+# Caddy keeps the original Host header and handles WebSocket upgrades by itself, which the relay needs.
+{$RELAY_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 5MB
+	}
+	reverse_proxy relay:8740 {
+		# the relay trusts X-Forwarded-For only from this proxy (RELAY_TRUST_PROXY=1); overwrite client-supplied values
+		header_up X-Forwarded-For {remote_host}
+		# long-lived /agent and /r/<id>/ws sockets
+		stream_timeout 24h
+		stream_close_delay 5s
+	}
+}

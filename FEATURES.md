@@ -121,7 +121,7 @@ Status: ✅ done and verified here (tests / the UI) · 🧪 done, but not tested
 | Feature | Status | Notes |
 |---|---|---|
 | Hosted web build (`npm run build:web` -> `dist-web/`): the web UI on any static host, connects to a relay or a forwarded NodeGSM; allowed pages are listed in Settings > Web access | 🧪 | `scripts/build-web.js`, `src/renderer/remote.js` + `connect.html`; CORS + `Authorization: Session` token, unit-tested through the relay; not tried on a real static host or phone. See [docs/GUIDE-relay.md](docs/GUIDE-relay.md) |
-| Relay: connect NodeGSM to your own relay so browser / phone reach it without an open port (Settings > Web access > Relay; `src/relay`) | ✅ | Outbound only, tunnelled HTTP + WebSocket, personal or shared (invite codes, limits). Tested headless only; the relay operator can read traffic (no end-to-end encryption). See [docs/GUIDE-relay.md](docs/GUIDE-relay.md) |
+| Relay: connect NodeGSM to your own relay so browser / phone reach it without an open port (Settings > Web access > Relay; `relay/src`) | ✅ | Outbound only, tunnelled HTTP + WebSocket, personal or shared (invite codes, limits). Tested headless only; the relay operator can read traffic (no end-to-end encryption). See [docs/GUIDE-relay.md](docs/GUIDE-relay.md) |
 | Discord live status board: one embed per server, edited in place (status, players, CPU / RAM, FPS / tick, latency, uptime) | 🧪 | Discord view > Live status board + per server toggle; tested against a fake Discord server, not the real API. See [docs/GUIDE-discord.md](docs/GUIDE-discord.md) |
 | Phone: mobile layout + installable web app (PWA); Android shell `mobile/` | 🧪 | The debug APK builds locally (JDK 17 / 21 + Android SDK, `mobile/README.md`); not installed on a phone yet |
 | Electron UI (dark theme) | ✅ | |
@@ -163,6 +163,11 @@ Status: ✅ done and verified here (tests / the UI) · 🧪 done, but not tested
 ## Changelog
 Newest first. Add an entry for every change. One entry = one `### <date> - <unique title>` heading followed by bullets (the website parses this format).
 
+### 2026-12-17 - Relay moved into its own self-contained folder, with Docker + Caddy (automatic HTTPS)
+- **Relay folder:** `src/relay` is now `relay/` (code in `relay/src`, its own `package.json` with only `ws`, `Dockerfile`, `docker-compose.yaml`, `Caddyfile`, `.env.example`, `nginx.conf.example`, `README.md`). Copy just that folder to the machine with the public IP. `npm run relay` still works from the repository root.
+- **One-command HTTPS:** `docker compose up -d --build` in `relay/` starts the relay plus Caddy, which gets and renews a Let's Encrypt certificate for `RELAY_DOMAIN` (ports 80 + 443 only). Not run against a real domain yet (no Docker on the dev machine); the relay itself was started standalone from the folder and answers `/healthz`.
+- **Shared protocol:** the app still uses `relay/src/protocol.js` (`src/main/relayAgent.js`); the installer and the app's Docker image include only that one file. `deploy/relay/` is removed.
+
 ### 2026-12-17 - Docs: how the APK connects and hosting the relay for free
 - **Docs:** `docs/GUIDE-relay.md` now compares relay vs port forwarding for the phone app (APK is an HTTPS-only WebView shell), notes a tunnel (Cloudflare Tunnel / Tailscale Funnel) as an untested alternative, and lists what can and cannot host the relay on free plans (sleeping, no persistent disk, static / serverless hosts do not work). Two new troubleshooting rows.
 
@@ -181,7 +186,7 @@ Newest first. Add an entry for every change. One entry = one `### <date> - <uniq
 - **Cross-site access is opt-in:** a server only answers other sites listed under Settings > Web access > Allowed web pages (also `--allow-origin` / `NODEGSM_ALLOWED_ORIGINS`); exact https origins only. Others get no CORS headers and a refused preflight.
 - **Session token instead of the cookie:** to an allowed page the login also returns a session token sent as `Authorization: Session <token>` (and as the WebSocket sub-protocol); it lives in sessionStorage, so closing the tab signs out. The app's own pages still use the HttpOnly cookie and never get a token.
 - **Discord board shows the player count up front:** a bold `7/20 players online` line under the title (or why there is none: offline / the game cannot be queried).
-- **Relay is standalone:** `src/relay` no longer imports anything from the app (own `limiter.js`); its Docker image copies only `src/relay`.
+- **Relay is standalone:** `relay/src` no longer imports anything from the app (own `limiter.js`); its Docker image copies only `relay/src`.
 - **Through the relay:** the relay forwards the CORS headers, the preflight and the `Session` authorization (never `Bearer`). Backup downloads are not available in the hosted build (a download link cannot carry the token).
 
 ### 2026-12-02 - Discord live status board: one self-editing message per server
@@ -192,14 +197,14 @@ Newest first. Add an entry for every change. One entry = one `### <date> - <uniq
 
 ### 2026-12-02 - Relay: reach NodeGSM from anywhere without opening a port
 - **Added:**
-  - **Relay server** (`src/relay`, `npm run relay`, `deploy/relay/` Docker + nginx): a small server you host. NodeGSM connects OUT to it; browsers, other computers and the phone open `https://<relay>/r/<id>/` and the relay tunnels the traffic to your NodeGSM. Personal use (`add-agent`) or a shared service for other people (`RELAY_MODE=public`, one-time invite codes, per-agent limits, `suspend` / `revoke`).
+  - **Relay server** (`relay/src`, `npm run relay`, `relay/` Docker + nginx): a small server you host. NodeGSM connects OUT to it; browsers, other computers and the phone open `https://<relay>/r/<id>/` and the relay tunnels the traffic to your NodeGSM. Personal use (`add-agent`) or a shared service for other people (`RELAY_MODE=public`, one-time invite codes, per-agent limits, `suspend` / `revoke`).
   - **Settings > Web access > Relay:** a *Connect to a relay* switch that is independent of *Allow access from a web browser*. With only the relay on, the local web server listens on this computer only. Enter relay address + id + secret, or an invite code and **Get id and secret**. Live status line. A headless / Docker server joins with `NODEGSM_RELAY_URL / _ID / _SECRET`.
   - **Phone:** the web UI has a mobile layout and is installable (PWA manifest + service worker); `mobile/` is a Capacitor Android shell with a connection list (relay or direct, https only). The debug APK builds locally; it was not installed on a phone yet.
   - **Relay front page:** `RELAY_WEB=1` serves a page at the relay root where you enter an agent id and open `/r/<id>/`; ids are remembered in the browser only; off by default.
   - `.env.example`, `docs/GUIDELINES.md`, `CHANGELOG.md`, `docs/GUIDE-relay.md`; `docker-compose.example.yml` is now `docker-compose.yaml`.
 - **Changed:** the web UI uses relative URLs (`api/..`, `login.html`, `ws`) and the server redirects are relative, so the same pages work directly and under the relay prefix. The headless server trusts `X-Forwarded-For` from loopback peers when a relay is configured.
 - **Security:** the relay is a dumb pipe: login, 2FA, passkeys and per-server permissions stay in NodeGSM; the shared bearer token never works through it; `Authorization` is not forwarded; the relay stores only `sha256(secret)`; the relay secret never leaves the main process and cannot be read or changed over the web. **Whoever runs a relay can technically read the traffic** (TLS ends there); end-to-end encryption is not part of this version.
-- **Technical:** tunnel protocol in `src/relay/protocol.js` (HMAC hello, JSON frames, base64 bodies), `src/relay/{server,tunnel,agents,index}.js`, `src/main/relayAgent.js`, `settings.relay` (`sanitizeRelay`), `applyWeb()` starts the local server for web or relay, `relayEnroll` (desktop IPC only). Tests: relay section in `test/smoke.js`.
+- **Technical:** tunnel protocol in `relay/src/protocol.js` (HMAC hello, JSON frames, base64 bodies), `relay/src/{server,tunnel,agents,index}.js`, `src/main/relayAgent.js`, `settings.relay` (`sanitizeRelay`), `applyWeb()` starts the local server for web or relay, `relayEnroll` (desktop IPC only). Tests: relay section in `test/smoke.js`.
 
 ### 2026-11-25 - Install plugins from the website (nodegsm:// links)
 - **Added:**

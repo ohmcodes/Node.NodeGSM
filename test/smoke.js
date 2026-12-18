@@ -2014,9 +2014,9 @@ const spawnKill = (pid) => require('child_process').spawnSync('taskkill', ['/PID
   }
 
   { // relay: tunnel from an agent (this app) to browsers, with the app still doing all the authentication
-    const { startRelay } = require('../src/relay/server'); const { startServer: startApp } = require('../src/server/headless'); const { enroll } = require('../src/main/relayAgent');
-    for (const f of fs.readdirSync(path.join(__dirname, '..', 'src', 'relay')).filter((x) => x.endsWith('.js'))) assert(!/require\('\.\.\//.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'relay', f), 'utf8')), 'the relay is self-contained, ' + f + ' requires nothing outside src/relay');
-    const RP = require('../src/relay/protocol'); const WSR = require('ws');
+    const { startRelay } = require('../relay/src/server'); const { startServer: startApp } = require('../src/server/headless'); const { enroll } = require('../src/main/relayAgent');
+    for (const f of fs.readdirSync(path.join(__dirname, '..', 'relay', 'src')).filter((x) => x.endsWith('.js'))) assert(!/require\('\.\.\//.test(fs.readFileSync(path.join(__dirname, '..', 'relay', 'src', f), 'utf8')), 'the relay is self-contained, ' + f + ' requires nothing outside relay/src');
+    const RP = require('../relay/src/protocol'); const WSR = require('ws');
     const rrq = (port, method, p, { headers = {}, body } = {}) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port, method, path: p, headers }, (x) => { let d = ''; x.on('data', (c) => { d += c; }); x.on('end', () => res({ status: x.statusCode, headers: x.headers, text: d, json: () => JSON.parse(d) })); }); r.on('error', rej); if (body !== undefined) r.write(body); r.end(); });
     const waitFor = async (fn, ms = 10000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(100); } return false; };
     // protocol: the relay keeps only sha256(secret); hellos are signed, fresh and bound to the id

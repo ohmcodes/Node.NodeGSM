@@ -7,7 +7,7 @@ Everything that ships, how it is built, and where it ends up. Run `npm test` bef
 | Windows installer + portable exe | `.github/workflows/release.yml` (or `npm run dist`) | GitHub Release assets | yes, on a `v*` tag |
 | Docker image (web / Linux) | `.github/workflows/docker.yml` | `ghcr.io/ohmcodes/node.nodegsm` | yes, on push to `main` and on `v*` tags |
 | Android APK | `mobile/build-apk.ps1` (`npm run apk`, `npm run apk:release`) | attach to the GitHub Release by hand | no, built locally |
-| Relay image | `deploy/relay/Dockerfile` | your own server (or a registry you choose) | no |
+| Relay image | `relay/Dockerfile` | your own server (or a registry you choose) | no |
 | Hosted web build | `npm run build:web` | any static host | no |
 | Games (plugins) | Catalogue repo `.github/workflows/catalogue.yml` | the catalogue the app downloads | yes, in that repo |
 | Website | Website repo | your host | see that repo |
@@ -75,9 +75,10 @@ npm run apk:release        # mobile\android\app\build\outputs\apk\release\app-re
 
 ## 5. Relay server image
 ```powershell
-docker build -f deploy/relay/Dockerfile -t nodegsm-relay .
+cd relay
+docker build -t nodegsm-relay .      # the relay folder is self-contained (context = relay/)
 ```
-Run it on your own server behind a TLS proxy (`deploy/relay/nginx.conf.example`, `deploy/relay/docker-compose.yaml`). There is no workflow for it; to publish it to GHCR, copy `docker.yml`, change the Dockerfile path (`file: deploy/relay/Dockerfile`) and the package name. Guide: [GUIDE-relay.md](GUIDE-relay.md).
+Or `docker compose up -d --build` in `relay/`: relay + Caddy with automatic HTTPS ([relay/README.md](../relay/README.md)). There is no workflow for it; to publish it to GHCR, copy `docker.yml`, set `context: relay` and the package name. Guide: [GUIDE-relay.md](GUIDE-relay.md).
 
 ## 6. Hosted web build (static site)
 ```powershell

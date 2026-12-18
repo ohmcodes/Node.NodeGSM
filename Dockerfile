@@ -17,6 +17,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts
 COPY src ./src
+# the tunnel protocol is shared with the relay folder (src/main/relayAgent.js requires it)
+COPY relay/src/protocol.js ./relay/src/protocol.js
 # games are plugins from the Catalogue repository: installed at runtime from the in-app catalogue (needs internet once) into /data/plugins
 COPY assets ./assets
 

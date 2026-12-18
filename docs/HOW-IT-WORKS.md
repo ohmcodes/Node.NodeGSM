@@ -7,7 +7,7 @@ This is the full picture of how you reach NodeGSM from the desktop app, a browse
 |---|---|---|---|
 | **NodeGSM app** | `src/main` (+ `src/renderer`) | The Electron desktop app. Manages the game servers (the "core"). | Your Windows PC |
 | **Web server** | `src/server/headless.js`, `webAccess.js`, `auth.js` | The same core and UI over HTTP + WebSocket. Accounts, 2FA, passkeys, roles, per-server permissions. Started by the app (Settings > Web access) or alone (`npm run serve`, Docker, systemd). | Same PC, or a Linux/dev server |
-| **Relay** | `src/relay` (self-contained: needs only `ws`) | A small public server. The app connects **out** to it, so no port forward. It forwards browser requests to the app. | A server you host (VPS) |
+| **Relay** | `relay/src` (self-contained: needs only `ws`) | A small public server. The app connects **out** to it, so no port forward. It forwards browser requests to the app. | A server you host (VPS) |
 | **Relay agent** | `src/main/relayAgent.js` | The part of the app that holds the outbound connection to the relay. | Inside the app / web server |
 | **Hosted web build** | `scripts/build-web.js` -> `dist-web/` | The web UI as static files for any static host. Asks which relay or server to control. | GitHub Pages, Netlify, nginx ... |
 | **Android app** | `mobile/` | Capacitor shell: a connection list that opens the web UI of a server or relay address. | Phone (APK) |
@@ -20,9 +20,9 @@ The UI code is shared: `src/renderer` is used by Electron, by the web server, by
 | The desktop app (windows, tray, IPC, server management) | `src/main/` | `docs/TECH-api.md` if a channel changes |
 | Anything users see (screens, styles, login, connect page) | `src/renderer/` (shared by the app, the web server, the relay pages and the hosted build) | use relative URLs and `window.ngsmRemote.fetch` only |
 | Web hosting: accounts, 2FA, passkeys, CORS, sessions, headless/Docker run | `src/server/` | `docs/GUIDE-web-linux.md` |
-| The relay server (agents, tunnel, front page, limits) | `src/relay/` (self-contained) and `deploy/relay/` | `docs/GUIDE-relay.md` |
-| The relay client inside the app (outbound connection) | `src/main/relayAgent.js` | `src/relay/protocol.js` is shared with the relay |
-| The tunnel frames | `src/relay/protocol.js` | `src/relay/tunnel.js`, `src/main/relayAgent.js`, `docs/TECH-api.md` |
+| The relay server (agents, tunnel, front page, limits) | `relay/src/` (self-contained) and `relay/` | `docs/GUIDE-relay.md` |
+| The relay client inside the app (outbound connection) | `src/main/relayAgent.js` | `relay/src/protocol.js` is shared with the relay |
+| The tunnel frames | `relay/src/protocol.js` | `relay/src/tunnel.js`, `src/main/relayAgent.js`, `docs/TECH-api.md` |
 | The hosted (static) web build | `scripts/build-web.js`, `src/renderer/remote.js`, `connect.html`, `connect.js`; output `dist-web/` (generated, git-ignored) | server side: CORS in `src/server/headless.js` |
 | The Android / iOS shell | `mobile/` | `mobile/README.md` |
 | Discord alerts, bot, live status board | `src/main/services/discord*.js` | `docs/GUIDE-discord.md` |
@@ -41,14 +41,14 @@ Desktop:     Electron window ──IPC──▶ core  (no network at all)
 - The relay operator can read traffic (TLS ends at the relay). Trust the operator or run your own. See [TECH-DEBT.md](TECH-DEBT.md) D1.
 
 ## 3. The relay in detail
-1. **Agent identity.** `node src/relay/index.js add-agent <name>` prints an `id` and a `secret` once. The relay stores only `sha256(secret)`.
+1. **Agent identity.** `node relay/src/index.js add-agent <name>` prints an `id` and a `secret` once. The relay stores only `sha256(secret)`.
 2. **Connect.** The app opens `wss://relay/agent` and sends a signed hello: `HMAC-SHA256(sha256(secret), "id:ts:nonce")`. The relay accepts if the time is within 60 s, the nonce is new and the signature matches; otherwise it closes with 4401. One live connection per id.
 3. **Client request.** `https://relay/r/<id>/api/list` -> the relay strips the prefix and sends a `req` frame (method, path, allow-listed headers, base64 body) to that agent; the agent calls its own local web server on `127.0.0.1` and returns a `res` frame.
 4. **WebSockets** work the same way with `wsopen / wsmsg / wsclose` frames, so live status and consoles work through the relay.
 5. **Cookies and URLs.** The UI uses relative URLs, so it works at `/` and at `/r/<id>/`. The relay rewrites `Set-Cookie Path=/` to `Path=/r/<id>/`, so two agents on one relay never share a cookie.
 6. **Host and Origin are forwarded unchanged**, so the app's CSRF check and passkeys see the real address the browser used.
 7. **Same 502** for unknown, offline and suspended agents (no id enumeration). Per-agent limits (clients, requests/min, bytes/day, downloads off), per-IP flood limit, enrol and agent-login limiters.
-8. **Modes.** `RELAY_MODE=private` (you only) or `public` (invite codes: `node src/relay/index.js invite`, redeemed from Settings > Relay > Enrol). `RELAY_WEB=1` adds a front page at `/` to type an agent id.
+8. **Modes.** `RELAY_MODE=private` (you only) or `public` (invite codes: `node relay/src/index.js invite`, redeemed from Settings > Relay > Enrol). `RELAY_WEB=1` adds a front page at `/` to type an agent id.
 
 ## 4. Sign-in, cookies and the hosted build
 - **Same origin (Electron web, relay pages, direct):** the session is an `HttpOnly` cookie. CSRF is blocked by requiring `Origin == Host`.
@@ -77,9 +77,9 @@ Do the steps in order. Each ends with a check. Stop at the step you need.
 
 ### Step 3. Run your own relay
 1. On your server: `git clone` this repo, `npm ci --omit=dev`.
-2. Create an agent: `node src/relay/index.js add-agent home` -> save the `id` and `secret` (shown once).
-3. Start it: `RELAY_HOST=127.0.0.1 RELAY_PORT=8740 RELAY_TRUST_PROXY=1 RELAY_WEB=1 node src/relay/index.js` (or `docker compose` in `deploy/relay`).
-4. Put TLS in front with `deploy/relay/nginx.conf.example` (keep the `Host` header and the WebSocket upgrade headers), domain e.g. `relay.example.com`.
+2. Create an agent: `node relay/src/index.js add-agent home` -> save the `id` and `secret` (shown once).
+3. Start it: `RELAY_HOST=127.0.0.1 RELAY_PORT=8740 RELAY_TRUST_PROXY=1 RELAY_WEB=1 node relay/src/index.js` (or `docker compose` in `relay`).
+4. Put TLS in front with `relay/nginx.conf.example` (keep the `Host` header and the WebSocket upgrade headers), domain e.g. `relay.example.com`.
 5. **Check:** `https://relay.example.com/healthz` answers, and the front page opens.
 
 ### Step 4. Connect the app to the relay
@@ -105,7 +105,7 @@ Do the steps in order. Each ends with a check. Stop at the step you need.
 
 ### Step 8. Offer a relay to other people (optional)
 1. `RELAY_MODE=public`, set limits (`RELAY_MAX_CLIENTS`, `RELAY_REQ_PER_MIN`, `RELAY_BYTES_PER_DAY`).
-2. Per user: `node src/relay/index.js invite 24` -> send the code. They paste it in Settings > Relay > **Enrol**; the app gets its own id and secret.
+2. Per user: `node relay/src/index.js invite 24` -> send the code. They paste it in Settings > Relay > **Enrol**; the app gets its own id and secret.
 3. Manage: `list`, `suspend <id>`, `resume <id>`, `revoke <id>`. Tell users plainly that the operator can read traffic.
 
 ### Step 9. Docker / headless server (no desktop app)
@@ -114,7 +114,7 @@ Do the steps in order. Each ends with a check. Stop at the step you need.
 
 ## Developer how-to
 - **Add an API channel:** implement it in `src/main/api.js`, add the name to `docs/TECH-api.md` (a test checks every channel is listed), decide in `src/server/webAccess.js` whether it is owner-only or needs a server scope.
-- **Change the tunnel protocol:** edit `src/relay/protocol.js`, then both `src/relay/tunnel.js` and `src/main/relayAgent.js`; update `docs/TECH-api.md`; extend the relay section in `test/smoke.js`.
+- **Change the tunnel protocol:** edit `relay/src/protocol.js`, then both `relay/src/tunnel.js` and `src/main/relayAgent.js`; update `docs/TECH-api.md`; extend the relay section in `test/smoke.js`.
 - **Add a page to the web UI:** use only relative URLs and `window.ngsmRemote.fetch` (never `fetch('/...')` or absolute paths), or it breaks behind the relay and in the hosted build. Add the file to `PUBLIC_FILES` only if it must work before login.
 - **Edit files here:** most files are CRLF; scripted `\n` replacements fail silently. Use the Edit tool, or normalise line endings in your script.
 - **Before committing:** `npm test`, update `FEATURES.md` (changelog + tables), `CHANGELOG.md`, the affected docs, and this file / [TECH-DEBT.md](TECH-DEBT.md).

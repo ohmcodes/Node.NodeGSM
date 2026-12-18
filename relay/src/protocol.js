@@ -1,5 +1,5 @@
 'use strict';
-// Tunnel protocol shared by the relay (src/relay) and the app's relay agent (src/main/relayAgent.js). See docs/TECH-api.md.
+// Tunnel protocol shared by the relay (relay/src) and the app's relay agent (src/main/relayAgent.js). See docs/TECH-api.md.
 // Frames are JSON text messages on the agent WebSocket; bodies are base64. The relay only ever sees agents' hashed keys.
 const crypto = require('crypto');
 

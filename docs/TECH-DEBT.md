@@ -12,14 +12,14 @@ Related: [GUIDELINES.md](GUIDELINES.md) (why the code is shaped this way), [OPEN
 | V3 | **APK** builds, but never installed on a phone | Mobile layout, WebView cookies, passkeys, back button unknown | `mobile/README.md`: build, install, connect via relay and direct | open |
 | V4 | **Hosted web build** never put on a real static host | CSP meta, `connect-src`, CORS from a real https origin, service worker scope | `npm run build:web`, upload to GitHub Pages, add the site to *Allowed web pages*, sign in | open |
 | V5 | Passkeys through the relay and from the hosted build (rpId = the page's host) | WebAuthn is strict about origin | Register on the page you will use, then sign in again from the same page | open |
-| V6 | Real TLS in front of the relay (nginx / Caddy) | WebSocket upgrade headers and `Host` must be kept | `deploy/relay/nginx.conf.example` | open |
+| V6 | Real TLS in front of the relay (nginx / Caddy) | WebSocket upgrade headers and `Host` must be kept | `relay/nginx.conf.example` | open |
 | V7 | Background start (Task Scheduler) never created here | See FEATURES "final-test list" | Settings > Web access > Run without the app | open |
 
 ## 2. Known gaps and shortcuts
 | # | Item | Detail | Fix idea | Status |
 |---|---|---|---|---|
 | D1 | **No end-to-end encryption** through the relay | The operator terminates TLS and can read traffic, including a web login. Passkeys/2FA still protect accounts | Phase 2: end-to-end channel between app and browser (extra handshake in `protocol.js`); big change | watch (documented) |
-| D2 | Relay is its own package | **Done 2026-12-03:** `src/relay/limiter.js` replaces the import from `src/server`; the relay now needs only `ws` and its own files (a test fails if it requires anything outside `src/relay`). Remaining coupling is `protocol.js`, shared with the app's relay agent on purpose (see D3) | Move `src/relay` to its own repo/package when you want separate releases | done |
+| D2 | Relay is its own package | **Done 2026-12-03:** `relay/src/limiter.js` replaces the import from `src/server`; the relay now needs only `ws` and its own files (a test fails if it requires anything outside `relay/src`). Remaining coupling is `protocol.js`, shared with the app's relay agent on purpose (see D3) | Move `relay/src` to its own repo/package when you want separate releases | done |
 | D3 | `protocol.js` is shared by app and relay | Changing a frame means changing both; no version field in `hello` | Add `v` to `hello`, reject unknown versions with a clear close reason | open |
 | D4 | Relay has no static-asset cache | Every page and script is tunnelled to the app on each load | Cache public files (login, css, js) at the relay by etag, short TTL | open |
 | D5 | Backup download not available through the relay (blocked by default) or in the hosted build | A link cannot carry `Authorization` | Short-lived one-time download ticket from `/api/backupTicket` | open |
